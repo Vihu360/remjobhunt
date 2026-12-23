@@ -164,7 +164,8 @@
 .categories > .countryFind { margin-bottom: 6px; }
 .countryFind:focus-visible { outline: none; border-color: var(--field-focus); }
 .countryFind::placeholder { color: var(--ink-soft); }
-.countryList { display: grid; max-height: 232px; overflow-y: auto; scrollbar-width: thin; }
+/* Rows as tall as their text: with a height limit, the grid would squeeze a name on two lines into one row. */
+.countryList { display: grid; grid-auto-rows: max-content; max-height: 232px; overflow-y: auto; scrollbar-width: thin; }
 .countryList label { display: flex; align-items: flex-start; gap: 8px; min-height: 32px; padding: 5px 6px; line-height: 20px; border-radius: 6px; font-size: 14px; cursor: pointer; }
 .countryList label:hover { background: #f5f6fa; }
 .countryList label:has(:checked) { background: #e6efd9; font-weight: 600; }
