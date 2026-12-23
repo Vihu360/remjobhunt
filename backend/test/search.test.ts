@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { splitSearch, toTsQuery } from "../src/jobs.ts";
+import { splitSearch, toTsQueries } from "../src/jobs.ts";
 
-test("one search word may be anywhere in the job", () => {
-  assert.equal(toTsQuery("Python"), "python:*");
-  assert.equal(toTsQuery("  !! "), null);
+test("one search word is a prefix, with no phrase", () => {
+  assert.deepEqual(toTsQueries("Python"), { words: "python:*", phrase: null });
+  assert.equal(toTsQueries("  !! "), null);
 });
 
-test("several words must be in the title, company or location, or side by side in the text", () => {
-  assert.equal(toTsQuery("video editor"), "(video:*AB & editor:*AB) | (video:* <-> editor:*)");
-  assert.equal(toTsQuery("Front-end eng"), "(front:*AB & end:*AB & eng:*AB) | (front:* <-> end:* <-> eng:*)");
+test("several words are searched for together and as a phrase", () => {
+  assert.deepEqual(toTsQueries("video editor"), { words: "video:* & editor:*", phrase: "video:* <-> editor:*" });
+  assert.deepEqual(toTsQueries("Front-end eng"), { words: "front:* & end:* & eng:*", phrase: "front:* <-> end:* <-> eng:*" });
 });
 
 test("places in a search are read as where the job is", () => {

@@ -259,15 +259,56 @@ function placeFilters({ countries, regions, remote, worldwide }: SearchParts) {
 }
 
 /**
- * Search text to a prefix query: "front eng" finds "Frontend Engineer". One word may be anywhere in the
- * job, description included, so skills are found. Several words must all be in the title, company or
- * location (weights A and B), or follow one another in the text: "video editor" finds a description
- * asking for a video editor, not one that says "video" in one paragraph and "editor" in another.
+ * Search text to prefix queries: "front eng" finds "Frontend Engineer". `words` asks for every word, in any
+ * order; `phrase`, with several words, for them to follow one another.
  */
-export function toTsQuery(q: string) {
-  const words = searchWords(q);
-  if (words.length < 2) return words.length ? `${words[0]}:*` : null;
-  return `(${words.map((w) => `${w}:*AB`).join(" & ")}) | (${words.map((w) => `${w}:*`).join(" <-> ")})`;
+export function toTsQueries(q: string) {
+  const words = searchWords(q).map((w) => `${w}:*`);
+  return words.length ? { words: words.join(" & "), phrase: words.length > 1 ? words.join(" <-> ") : null } : null;
+}
+
+/** The words of a job's title and company, and of those and its location. Indexed: see the title_search migration. */
+const NAMED_SQL = Prisma.sql`(to_tsvector('english'::regconfig, j.title) || to_tsvector('simple'::regconfig, j.company_name))`;
+const PLACED_SQL = Prisma.sql`(to_tsvector('english'::regconfig, j.title) || to_tsvector('simple'::regconfig, j.company_name) || to_tsvector('simple'::regconfig, j.location_text))`;
+
+/**
+ * The jobs a search's words find, as the tables `found` and `named`, for a query to start WITH.
+ *
+ * One word may be anywhere in the job, description included, so skills are found. Several words must all be in
+ * the title, company or location, or follow one another in the text: "video editor" finds a description asking
+ * for a video editor, not one that says "video" in one paragraph and "editor" in another.
+ * `named` has the jobs with every word in the title or company: those are listed first.
+ *
+ * Written so that Postgres finds the words in indexes. Reading `j.search` itself is slow: it's large and stored
+ * apart from the row. Only a phrase needs it, so that's checked last, on shown jobs with all its words.
+ */
+function searchTables({ words, phrase }: { words: string; phrase: string | null }) {
+  // IS TRUE keeps the date from being looked up in an index: Postgres would then read the vector of every recent
+  // job. A plain date, unlike now(), is cheap enough to be checked before the vector when no word index is used.
+  const since = new Date(Date.now() - SHOW_DAYS * 86_400_000);
+  const recent = Prisma.sql`j.closed_at IS NULL AND j.duplicate_of IS NULL AND (j.posted_at >= ${since}::timestamptz) IS TRUE`;
+  const all = Prisma.sql`to_tsquery('english', ${words})`;
+  const found = phrase
+    ? Prisma.sql`
+      SELECT j.id FROM jobs j WHERE ${recent} AND ${PLACED_SQL} @@ ${all}
+      UNION
+      SELECT id FROM (SELECT j.id, j.search FROM jobs j WHERE ${recent} AND j.search @@ ${all} OFFSET 0) near
+      WHERE near.search @@ to_tsquery('english', ${phrase})`
+    : Prisma.sql`SELECT j.id FROM jobs j WHERE ${recent} AND j.search @@ ${all}`;
+  return Prisma.sql`WITH found AS MATERIALIZED (${found}),
+    named AS MATERIALIZED (SELECT j.id FROM jobs j WHERE j.closed_at IS NULL AND ${NAMED_SQL} @@ ${all})`;
+}
+
+/**
+ * Runs a query that starts with searchTables. Postgres doesn't count the cost of reading search vectors, so for
+ * common words it would rather read the whole table: these settings, for this query only, keep it on the indexes.
+ */
+async function queryWithIndexes<T>(query: Prisma.Sql) {
+  const [, rows] = await prisma.$transaction([
+    prisma.$queryRaw`SELECT set_config('enable_seqscan', 'off', true), set_config('random_page_cost', '1.1', true)`,
+    prisma.$queryRaw<T[]>(query),
+  ], { maxWait: 10_000, timeout: 20_000 });
+  return rows;
 }
 
 // Cursors are opaque to clients: the sort, the last row's sort value and its id, and for a search
@@ -286,13 +327,10 @@ function decodeCursor(text: string, sort: Sort): Cursor {
   throw new BadCursor("This cursor is not valid for this sort. Start again without one.");
 }
 
-/** Filters shared by the list and its counts. Category is separate so counts can ignore it. */
-function filters(query: JobQuery) {
+/** Filters shared by the list and its counts, but for the search's words. Category is separate so counts can ignore it. */
+function filters(query: JobQuery, search: SearchParts | null) {
   // Open jobs, one of each: duplicates of another listing are hidden.
   const where = [SHOWN_SQL];
-  const search = query.q ? splitSearch(query.q) : null;
-  const tsquery = search ? toTsQuery(search.text.join(" ")) : null;
-  if (tsquery) where.push(Prisma.sql`j.search @@ to_tsquery('english', ${tsquery})`);
   if (search) where.push(...placeFilters(search));
   if (query.company) where.push(Prisma.sql`j.company_id = (SELECT id FROM companies WHERE slug = ${query.company})`);
   if (query.country?.length) {
@@ -317,15 +355,8 @@ function filters(query: JobQuery) {
 
 const and = (parts: Prisma.Sql[]) => Prisma.join(parts, " AND ");
 
-/** All of a search's words in the job's title or company (weight A): those jobs are listed first. */
-function namedQuery(q: string | undefined) {
-  const words = q ? splitSearch(q).text : [];
-  return words.length ? words.map((w) => `${w}:*A`).join(" & ") : null;
-}
-
 /**
- * Each search's results for a minute, so paging and repeating a search don't run it again: a keyword
- * search reads every shown job's search vector. Cleared on import.
+ * Each search's results for a minute, so paging and repeating a search don't run it again. Cleared on import.
  */
 const SEARCH_TTL_MS = 60_000;
 const searchCache = new Map<string, { at: number; value: ReturnType<typeof runSearch> }>();
@@ -346,11 +377,15 @@ export function searchJobs(query: JobQuery) {
 }
 
 async function runSearch(query: JobQuery) {
-  const where = filters(query);
-  const named = namedQuery(query.q);
+  const search = query.q ? splitSearch(query.q) : null;
+  const where = filters(query, search);
+  const words = search && toTsQueries(search.text.join(" "));
+  const tables = words ? searchTables(words) : Prisma.empty;
+  const jobs = words ? Prisma.sql`found JOIN jobs j ON j.id = found.id` : Prisma.sql`jobs j`;
+  const run = <T>(sql: Prisma.Sql) => words ? queryWithIndexes<T>(sql) : prisma.$queryRaw<T[]>(sql);
   // 1 when the title or company has every searched word, else 0; the same for every row without a search.
   // (Only ordered on with a search: a bare 0 in ORDER BY would mean "column 0" to Postgres.)
-  const nameMatch = named ? Prisma.sql`(j.search @@ to_tsquery('english', ${named}))::int` : Prisma.sql`0`;
+  const nameMatch = words ? Prisma.sql`(j.id IN (SELECT id FROM named))::int` : Prisma.sql`0`;
 
   // Counts per type of work for the same filters, before the category is applied.
   // Run alongside the page's query: each reads the same rows. Every page of a search shares its counts.
@@ -359,9 +394,9 @@ async function runSearch(query: JobQuery) {
   let counting = countCache.get(countKey);
   if (!counting || Date.now() - counting.at >= SEARCH_TTL_MS) {
     if (countCache.size >= 500) countCache.clear();
-    const value = prisma.$queryRaw<CategoryCount[]>`
+    const value = run<CategoryCount>(Prisma.sql`${tables}
       SELECT j.category::text AS category, count(*)::int AS n
-      FROM jobs j WHERE ${and([...where])} GROUP BY GROUPING SETS ((j.category), ())`;
+      FROM ${jobs} WHERE ${and([...where])} GROUP BY GROUPING SETS ((j.category), ())`);
     value.catch(() => countCache.delete(countKey));
     counting = { at: Date.now(), value };
     countCache.set(countKey, counting);
@@ -372,18 +407,18 @@ async function runSearch(query: JobQuery) {
   if (query.cursor) {
     const cursor = decodeCursor(query.cursor, query.sort);
     const value = query.sort === "pay" ? Prisma.sql`${cursor.v}::int` : Prisma.sql`${cursor.v}::timestamptz`;
-    where.push(named
+    where.push(words
       ? Prisma.sql`(${nameMatch}, ${sortValue}, j.id) < (${cursor.t ?? 0}, ${value}, ${cursor.id}::bigint)`
       : Prisma.sql`(${sortValue}, j.id) < (${value}, ${cursor.id}::bigint)`);
   }
 
-  const rows = await prisma.$queryRaw<(JobRow & { sort_value: number | Date; name_match: number })[]>`
+  const rows = await run<JobRow & { sort_value: number | Date; name_match: number }>(Prisma.sql`${tables}
     SELECT ${LIST_COLUMNS}, ${sortValue} AS sort_value, ${nameMatch} AS name_match
-    FROM jobs j JOIN boards b ON b.id = j.board_id LEFT JOIN companies c ON c.id = j.company_id
+    FROM ${jobs} JOIN boards b ON b.id = j.board_id LEFT JOIN companies c ON c.id = j.company_id
     WHERE ${and(where)}
-    ORDER BY ${named ? Prisma.sql`${nameMatch} DESC,` : Prisma.empty} ${sortValue} DESC, j.id DESC
+    ORDER BY ${words ? Prisma.sql`${nameMatch} DESC,` : Prisma.empty} ${sortValue} DESC, j.id DESC
     LIMIT ${query.limit + 1}
-    OFFSET ${query.cursor ? 0 : (query.offset ?? 0)}`;
+    OFFSET ${query.cursor ? 0 : (query.offset ?? 0)}`);
   const byCategory = new Map((await counting.value).map((r) => [r.category, r]));
 
   const page = rows.slice(0, query.limit);
@@ -401,7 +436,7 @@ async function runSearch(query: JobQuery) {
           s: query.sort,
           v: last.sort_value instanceof Date ? last.sort_value.toISOString() : last.sort_value,
           id: Number(last.row_id),
-          ...(named && { t: last.name_match ? 1 : 0 }),
+          ...(words && { t: last.name_match ? 1 : 0 }),
         })
       : null,
   };
