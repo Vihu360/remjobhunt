@@ -1,0 +1,20 @@
+/* Under the page title. */
+.page { margin-top: 24px; }
+.note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 18px; padding: 8px 16px; border-radius: 9px; background: #e6eedd; }
+.note button { min-height: 40px; padding: 0; border: 0; background: transparent; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.empty { padding: clamp(32px, 6vw, 72px) 24px; border-radius: 20px; text-align: center; }
+.empty h2 { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 28px; }
+.emptyMascot { margin: 0 auto 14px; }
+.empty p { margin: 8px 0 22px; }
+.empty .signIn { margin: 16px 0 0; }
+.signIn button { min-height: 40px; padding: 0 2px; border: 0; background: transparent; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.empty p svg { display: inline; vertical-align: -3px; }
+.gone { margin-top: 36px; }
+.gone h2 { font-size: 22px; }
+.gone ul { margin-top: 12px; border: 1px solid var(--line); border-radius: 9px; background: #fff; }
+.gone li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 18px; }
+.gone li + li { border-top: 1px solid var(--line); }
+.gone strong { font-weight: 600; }
+.gone span { color: var(--ink-soft); }
+.gone button { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 8px; background: transparent; }
+.gone button:hover { background: #edf2e6; }

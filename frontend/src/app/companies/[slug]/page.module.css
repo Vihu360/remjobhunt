@@ -1,0 +1,113 @@
+.top { background: var(--wall); }
+.main { padding: 20px var(--gutter) clamp(56px, 7vw, 96px); }
+.back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 12px; font-weight: 600; text-decoration: none; }
+.back:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+.layout {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 24px; align-items: start;
+  grid-template-areas: "summary aside" "roles aside";
+}
+
+/* The company: tinted with its main type of work, as its cards are. */
+.summary {
+  grid-area: summary; position: relative; overflow: hidden; padding: clamp(24px, 3vw, 40px);
+  border-radius: 14px; background: color-mix(in srgb, var(--card) 45%, #f4f7ef);
+}
+.summary::after {
+  /* A large soft disc of the same colour behind the corner, for depth. */
+  content: ""; position: absolute; top: -120px; right: -120px; width: 320px; height: 320px; border-radius: 50%;
+  background: var(--card); opacity: .7; pointer-events: none;
+}
+.summary > * { position: relative; z-index: 1; }
+.identity { display: flex; align-items: center; gap: 18px; }
+.mark {
+  display: grid; place-items: center; flex: none; width: 76px; height: 76px; border-radius: 20px;
+  background: var(--ink); color: #fff; font: 700 34px/1 Georgia, serif; box-shadow: 0 10px 24px -14px rgb(24 46 35 / .6);
+}
+.mark[data-logo="true"] { overflow: hidden; background: #fff; }
+.mark img { width: 100%; height: 100%; object-fit: contain; padding: 8px; }
+.identity h1 { font-family: Georgia, serif; font-weight: 400; font-size: clamp(2.3rem, 1.6rem + 2.4vw, 3.6rem); line-height: 1; letter-spacing: -.035em; }
+.site { display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; color: var(--ink-soft); font-weight: 600; text-underline-offset: 3px; }
+.site:hover { color: var(--ink); }
+
+.description { max-width: 68ch; margin-top: 24px; font-size: 17.5px; line-height: 1.6; }
+.description p + p, .description ul + p { margin-top: 12px; }
+.description h3 { margin: 22px 0 6px; font-size: 20px; }
+.description ul { margin-block: 10px; padding-left: 22px; list-style: disc; }
+.derived { max-width: 62ch; margin-top: 24px; font-size: 17px; color: var(--ink-soft); }
+.readMore { margin-top: 12px; }
+.readMore > :not(summary) { margin-top: 12px; }
+.readMore summary {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px;
+  background: rgb(255 255 255 / .7); font-size: 15px; font-weight: 650; cursor: pointer; list-style: none;
+}
+.readMore summary::-webkit-details-marker { display: none; }
+.readMore summary:hover { background: #fff; }
+.readMore summary span + span, .readMore[open] summary span:first-child { display: none; }
+.readMore[open] summary span + span { display: inline; }
+/* "Show less" sits after the text once it's open. */
+.readMore[open] { display: flex; flex-direction: column-reverse; align-items: flex-start; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+.chips li { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 12px; background: rgb(255 255 255 / .7); font-weight: 600; }
+
+.aside { grid-area: aside; position: sticky; top: calc(var(--header-height) + 16px); display: grid; gap: 18px; }
+.hiring { display: grid; gap: 12px; padding: 28px; border-radius: 14px; background: var(--night); color: #fff; }
+.bigNumber { font: 400 clamp(56px, 5vw, 76px)/.9 Georgia, serif; letter-spacing: -.04em; color: #d9f3b6; font-variant-numeric: tabular-nums; }
+.hiring h2 { margin-bottom: 8px; font: 600 20px/1.3 var(--font-body); color: #dbe8db; }
+.hiring .primary { width: 100%; min-height: 54px; background: var(--wall); color: var(--ink); font-size: 17px; }
+.hiring .primary:hover { background: #c0e694; }
+.hiring .secondary { width: 100%; background: transparent; box-shadow: inset 0 0 0 1.5px #779481; white-space: normal; text-align: center; }
+.hiring .secondary:hover { background: #304a37; }
+.hiring :focus-visible { outline-color: var(--wall); }
+
+.card { padding: 22px 24px; border-radius: 14px; background: #fff; border: 1px solid var(--line); }
+.card h2 { font-size: 21px; }
+.note { margin-top: 12px; color: var(--ink-soft); font-size: 14px; }
+
+/* Types of work as bars in their colours; each opens the job board on that type at this company. */
+.bars { display: grid; gap: 4px; margin-top: 12px; }
+.bars a { display: grid; gap: 5px; padding: 7px 8px; margin-inline: -8px; border-radius: 9px; text-decoration: none; }
+.bars a:hover { background: #f2f5ed; }
+.barLabel { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; }
+.barLabel svg { flex: none; color: var(--ink-soft); }
+.barLabel b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.bar { display: block; height: 8px; border-radius: 99px; background: #eef1ea; overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: inherit; background: color-mix(in srgb, var(--card) 70%, var(--ink) 30%); }
+
+.workplaces { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.workplaces span { padding: 3px 10px; border-radius: 999px; background: #e3ecd6; color: #2f4a17; font-size: 13px; font-weight: 600; }
+.workplaces span[data-workplace="hybrid"] { background: #f6e7cf; color: #6b4310; }
+.workplaces span[data-workplace="onsite"] { background: #e2e6f3; color: #26305a; }
+.places { margin-top: 10px; }
+.places li { display: flex; align-items: center; gap: 8px; padding: 8px 0; font-size: 15px; }
+.places li + li { border-top: 1px solid var(--line); }
+.places svg { flex: none; color: var(--ink-soft); }
+.places span { margin-left: auto; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+
+.nudge { background: var(--wall); border: 0; }
+.nudge p { margin: 8px 0 16px; }
+.alert {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
+  border: 1.5px solid var(--ink); border-radius: 999px; background: #fff; font-weight: 600; text-decoration: none;
+}
+
+.roles { grid-area: roles; scroll-margin-top: calc(var(--header-height) + 16px); }
+.rolesHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 18px; }
+.rolesHead h2 { font-family: Georgia, serif; font-weight: 400; font-size: clamp(1.9rem, 1.4rem + 1.4vw, 2.6rem); letter-spacing: -.03em; }
+.filterLink { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 16px; border: 1px solid #a8b0a5; border-radius: 999px; font-size: 14px; font-weight: 600; text-decoration: none; }
+.filterLink:hover { background: #e9eddf; }
+.none { display: grid; justify-items: start; gap: 16px; padding: 28px; border-radius: 14px; background: #e9eee4; }
+
+.gone { display: grid; justify-items: start; gap: 14px; max-width: 640px; padding: clamp(32px, 6vw, 72px) 0; }
+.gone h1 { font-size: clamp(2.2rem, 1.5rem + 2.4vw, 3.4rem); }
+
+@media (max-width: 960px) {
+  /* One column: the count and buttons under the summary, then the roles; the other cards follow them. */
+  .layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "summary" "hiring" "roles"; }
+  .aside { display: contents; }
+  .hiring { grid-area: hiring; }
+}
+@media (max-width: 520px) {
+  .identity { flex-direction: column; align-items: flex-start; }
+}

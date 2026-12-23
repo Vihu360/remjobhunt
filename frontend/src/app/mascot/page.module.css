@@ -1,0 +1,8 @@
+.main { padding: clamp(40px, 5vw, 78px) var(--gutter); }
+.main h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: -.055em; font-size: clamp(40px, 5vw, 72px); }
+.main > p { margin: 12px 0 32px; font-size: 18px; }
+.poses { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 24px; margin-bottom: 20px; padding: 40px 24px; border-radius: 20px; text-align: center; }
+.poses[data-tone="dark"] { background: var(--night); color: #fff; }
+.poses svg { margin: 0 auto 16px; }
+.poses h2 { font-size: 20px; }
+.poses p { font-size: 14px; }

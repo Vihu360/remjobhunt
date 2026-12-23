@@ -1,0 +1,92 @@
+/* The company directory: search and sort, types of work as chips, then a grid of company cards. */
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.search {
+  flex: 1 1 320px; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 8px 0 16px;
+  border: 1.5px solid #8a988d; border-radius: 12px; background: #fff;
+}
+.search:focus-within { border-color: var(--field-focus); }
+.search input { flex: 1; height: 100%; border: 0; background: transparent; font-size: 17px; }
+.search input:focus-visible { outline: none; }
+.search input::placeholder { color: var(--ink-soft); }
+.search input::-webkit-search-cancel-button { display: none; }
+.search button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: none; }
+.search button:hover { background: #edf1e8; }
+.sort { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.sortSelect { min-width: 180px; height: 52px !important; border-radius: 12px; }
+
+/* Types of work: one row of chips, each with its colour. */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 8px; }
+.chips button {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: 14px; font-weight: 600;
+  transition: background-color .15s, border-color .15s;
+}
+.chips button:hover { border-color: #a8b0a5; background: #f2f5ed; }
+.chips button i { width: 10px; height: 10px; border-radius: 50%; background: var(--card); box-shadow: inset 0 0 0 1px rgb(24 46 35 / .18); }
+.chips button span { color: var(--ink-soft); font-weight: 500; font-variant-numeric: tabular-nums; }
+.chips button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
+.chips button[aria-pressed="true"] span { color: #c9d8c9; }
+.chips .moreChips { border-style: dashed; color: var(--ink-soft); }
+@media (max-width: 660px) {
+  /* One scrolling row on phones, so the cards stay near the top. */
+  .chips { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); scrollbar-width: none; }
+  .chips button { flex: none; }
+}
+
+.results[aria-busy="true"] { opacity: .55; transition: opacity .2s; }
+.showing { margin: 14px 0 16px; color: var(--ink-soft); font-size: 15px; }
+
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+@media (max-width: 1080px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* A card is one link: the name's link stretches over all of it. A band of the company's main type of work runs along the top. */
+.card {
+  position: relative; display: flex; flex-direction: column; gap: 14px; overflow: hidden;
+  padding: 24px 22px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fff;
+  transition: transform .18s, box-shadow .18s, border-color .18s;
+}
+.card::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; background: var(--card); }
+.card:hover { transform: translateY(-2px); border-color: #c3cbbd; box-shadow: 0 14px 30px -18px rgb(24 46 35 / .45); }
+.cardHead { display: flex; align-items: center; gap: 14px; }
+.logo {
+  display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 13px;
+  background: var(--card); color: var(--ink); font: 700 22px/1 Georgia, serif;
+}
+.logo[data-logo="true"] { overflow: hidden; background: #fff; border: 1px solid var(--line); }
+.logo img { width: 100%; height: 100%; object-fit: contain; padding: 5px; }
+.cardName { min-width: 0; }
+.cardName h3 { font: 650 19px/1.25 var(--font-body); letter-spacing: -.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cardName h3 a { text-decoration: none; }
+.cardName h3 a::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: 14px; }
+.cardName h3 a:focus-visible { outline: none; }
+.cardName h3 a:focus-visible::after { outline: 3px solid var(--ink); outline-offset: -3px; }
+.cardName p { margin-top: 2px; color: var(--ink-soft); font-size: 13px; }
+.blurb {
+  color: #33463b; font-size: 15px; line-height: 1.5; text-wrap: pretty;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.derived { color: var(--ink-soft); font-style: italic; }
+.kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.kinds li { padding: 3px 10px; border-radius: 999px; background: var(--card); font-size: 12.5px; font-weight: 600; }
+.kinds .moreKinds { background: #eef1ea; color: var(--ink-soft); }
+.cardFoot { display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; }
+.count strong { font-size: 17px; font-variant-numeric: tabular-nums; }
+.quiet { color: var(--ink-soft); }
+.worldwide { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; background: #e3ecd6; color: #2f4a17; font-size: 12.5px; font-weight: 600; }
+.arrow { margin-left: auto; transition: transform .18s; }
+.card:hover .arrow { transform: translateX(4px); }
+
+.emptyMascot { margin: 0 auto 14px; }
+.empty { padding: clamp(32px, 6vw, 72px) 24px; margin-top: 16px; border-radius: 20px; text-align: center; }
+.empty h3 { font-size: 28px; }
+.empty p { margin: 8px 0 22px; }
+
+.pagination { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin-top: 36px; }
+.pagination a, .pagination span { display: inline-grid; place-items: center; min-width: 40px; height: 40px; padding: 0 10px; border-radius: 999px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.pagination a { border: 1px solid var(--line); background: #fff; text-decoration: none; }
+.pagination a:hover { background: #e9eddf; }
+.pagination a[aria-current="page"] { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 650; }
+.pagination span { color: var(--ink-soft); }
+.pagination span:has(svg) { opacity: .35; }

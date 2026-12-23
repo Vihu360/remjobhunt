@@ -1,0 +1,47 @@
+import Link from "next/link";
+import { LANDINGS } from "@/lib/landing";
+import { SITE_NAME_PARTS } from "@/lib/site";
+import { HeaderNav } from "./header-nav";
+import styles from "./site-chrome.module.css";
+
+/** The name, with "Hunt" in its own colour. */
+function SiteName() {
+  const [first, second] = SITE_NAME_PARTS;
+  return <span className={styles.name}>{first}<b>{second}</b></span>;
+}
+
+export function SiteHeader() {
+  return (
+    <header className={styles.header}>
+      <Link href="/" className={styles.logo}>
+        <svg viewBox="0 0 36 36" width="31" height="31" aria-hidden="true">
+          <rect width="36" height="36" rx="8" fill="#203d2b" />
+          <path d="M5 25 15 10l4 6 4-8 9 17H5Z" fill="#d2eca9" />
+          <path d="m12 25 8-9 5 9" fill="#85ae79" />
+        </svg>
+        <SiteName />
+      </Link>
+      <HeaderNav />
+    </header>
+  );
+}
+
+export function SiteFooter() {
+  return (
+    <footer className={styles.footer}>
+      <p>© 2026 <SiteName /></p>
+      <nav aria-label="Footer">
+        <Link href="/jobs">Find jobs</Link>
+        <Link href="/companies">Companies</Link>
+        <Link href="/saved">Saved jobs</Link>
+        <Link href="/#alerts">Job alerts</Link>
+        <Link href="/#hire">Post a job</Link>
+      </nav>
+      {/* Every page links to each market's page: how search engines find them and see what matters. */}
+      <nav aria-label="Remote jobs by place" className={styles.places}>
+        <span>Remote jobs in</span>
+        {LANDINGS.map((l) => <Link key={l.path} href={l.path} hrefLang={l.lang} lang={l.lang}>{l.label}</Link>)}
+      </nav>
+    </footer>
+  );
+}

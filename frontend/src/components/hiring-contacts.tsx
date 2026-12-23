@@ -1,0 +1,47 @@
+﻿import { Lock } from "lucide-react";
+import type { JobDetail } from "@/lib/jobs";
+import { PremiumButton } from "./premium";
+
+const SOURCES = { ycombinator: "Y Combinator", wikidata: "Wikidata" } as const;
+
+/**
+ * Founders from Y Combinator or Wikidata, hand-picked hiring posts, and recruiting contacts the company published.
+ * Founders are premium: without it the API sends only that there are some.
+ */
+export function HiringContacts({ job, unlockClass }: { job: JobDetail; unlockClass?: string }) {
+  const posts = job.founderPosts ?? [];
+  const people = job.founders ?? [];
+  const contacts = job.hiringContacts ?? [];
+  const foundersLocked = job.locked?.some((field) => field === "founders" || field === "founderPosts") ?? false;
+  if (!people.length && !posts.length && !contacts.length && !foundersLocked) return null;
+  const source = people[0];
+  return (
+    <section aria-labelledby="contacts-title">
+      <h3 id="contacts-title">Founders and hiring contacts</h3>
+      {foundersLocked && <PremiumButton className={unlockClass}><Lock size={16} aria-hidden /> Unlock the founder details</PremiumButton>}
+      {people.map((person) => (
+        <p key={person.name}>
+          <strong>{person.name}</strong>{person.title && <> · {person.title}</>}
+          {(person.linkedinUrl || person.twitterUrl) && <br />}
+          {person.linkedinUrl && <a href={person.linkedinUrl} target="_blank" rel="noopener noreferrer">LinkedIn</a>}
+          {person.linkedinUrl && person.twitterUrl && " · "}
+          {person.twitterUrl && <a href={person.twitterUrl} target="_blank" rel="noopener noreferrer">X</a>}
+        </p>
+      ))}
+      {source && (
+        <p><small>Founders as listed on <a href={source.sourceUrl} target="_blank" rel="noopener noreferrer">{SOURCES[source.source]}</a>.</small></p>
+      )}
+      {posts.map((person) => (
+        <p key={person.href}><strong>{person.name}</strong><br /><a href={person.href}>{person.label}</a></p>
+      ))}
+      {contacts.map(({ kind, value, context }) => {
+        const href = kind === "email" ? `mailto:${value}` : `tel:${value.replace(/[ ().-]/g, "")}`;
+        const at = context.toLowerCase().indexOf(value.toLowerCase());
+        // The sentence the company wrote, with the address or number in it as the link.
+        return at < 0
+          ? <p key={value}><a href={href}>{value}</a></p>
+          : <p key={value}>{context.slice(0, at)}<a href={href}>{context.slice(at, at + value.length)}</a>{context.slice(at + value.length)}</p>;
+      })}
+    </section>
+  );
+}

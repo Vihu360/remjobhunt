@@ -1,0 +1,39 @@
+﻿import { Suspense } from "react";
+import { JobsSection } from "@/components/jobs-section";
+import { SiteFooter, SiteHeader } from "@/components/site-header";
+import { JobBoardSkeleton } from "@/components/skeleton";
+import { SITE_NAME } from "@/lib/site";
+import styles from "../page.module.css";
+
+import type { Metadata } from "next";
+
+const title = `Open Startup and Remote Jobs · ${SITE_NAME}`;
+
+/**
+ * Searches, filters and later pages are left out of search engines: they repeat the jobs in endless
+ * combinations. Crawlers still follow their links to each job, and the pages under /remote-jobs/ cover the markets.
+ */
+export async function generateMetadata({ searchParams }: PageProps<"/jobs">): Promise<Metadata> {
+  const filtered = Object.keys(await searchParams).length > 0;
+  return {
+    title,
+    description: "Every open startup and remote job we track, from company careers pages, with pay whenever it's published. Updated every hour.",
+    alternates: { canonical: "/jobs" },
+    ...(filtered && { robots: { index: false, follow: true } }),
+  };
+}
+
+export default function JobsPage({ searchParams }: PageProps<"/jobs">) {
+  return (
+    <>
+      <SiteHeader />
+      <main className={styles.jobBoard} aria-label="Job listings">
+        <h1 className={styles.boardTitle}>Open Startup and Remote Jobs</h1>
+        <Suspense fallback={<JobBoardSkeleton />}>
+          <JobsSection searchParams={searchParams} />
+        </Suspense>
+      </main>
+      <SiteFooter />
+    </>
+  );
+}

@@ -1,0 +1,206 @@
+import { prisma } from "../db.ts";
+import type { Prisma } from "../generated/prisma/client.ts";
+import { parseLocation } from "../geo.ts";
+import type { Salary } from "../jobs.ts";
+import type { ImportedJob } from "./ats.ts";
+import type { Board } from "./companies.ts";
+import { companyIdentity } from "./direct-boards.ts";
+import { experienceYears, isInternship } from "./experience.ts";
+
+type Tx = Prisma.TransactionClient;
+export type Origin = "curated" | "wellfound" | "weworkremotely" | "ycombinator" | "remoteok" | "nextleap" | "remjobs" | "commoncrawl" | "portfolio" | "hackernews" | "website" | "workingnomads" | "himalayas";
+
+/** "Acme Labs, Inc." → "acme-labs-inc". */
+export const companySlug = (name: string) => companyIdentity(name).replace(/ /g, "-") || "company";
+
+/** The board's row, made along with its company when new. A board on our own list stays "curated". */
+export async function ensureBoard(tx: Tx, board: Board, origin: Origin, careersUrl: string | null = null) {
+  const company = await tx.company.upsert({
+    where: { slug: companySlug(board.name) },
+    create: { slug: companySlug(board.name), name: board.name, careersUrl },
+    update: careersUrl ? { careersUrl } : {},
+  });
+  const existing = await tx.board.findUnique({ where: { ats_token: { ats: board.ats, token: board.token } } });
+  if (existing) {
+    if (existing.companyId !== company.id || (origin === "curated" && existing.origin !== "curated")) {
+      return tx.board.update({ where: { id: existing.id }, data: { companyId: company.id, ...(origin === "curated" && { origin }) } });
+    }
+    return existing;
+  }
+  return tx.board.create({ data: { companyId: company.id, ats: board.ats, token: board.token, origin } });
+}
+
+const HOURS_A_YEAR = 2080;
+/** Yearly pay in US dollars. Other currencies aren't converted, so they get no figure. */
+export function usdYear(salary: Salary | null, which: "min" | "max") {
+  if (!salary || salary.currency !== "USD") return null;
+  const perYear = { year: 1, month: 12, hour: HOURS_A_YEAR }[salary.period];
+  const value = Math.round(salary[which] * perYear);
+  return value > 0 && value < 2_000_000_000 ? value : null;
+}
+
+/** Pay too big for the salary columns is a misread: the job is saved without it, not dropped with its board. */
+function fitPay(job: ImportedJob): ImportedJob {
+  const { salary } = job;
+  if (!salary) return job;
+  const fits = [salary.min, salary.max].every((n) => Number.isFinite(n) && n > 0 && n < 1e12);
+  return fits ? job : { ...job, salary: null };
+}
+
+/** A board read that worked: its jobs are saved and the ones it no longer lists are closed. */
+export async function saveBoardJobs(board: Board, origin: Origin, jobs: ImportedJob[]) {
+  const prefix = `${board.ats}-${encodeURIComponent(board.token)}-`;
+  return prisma.$transaction(async (tx) => {
+    const row = await ensureBoard(tx, board, origin);
+    // A logo given with the jobs is the company's, unless it has one already.
+    const logo = jobs.find((job) => job.companyLogo)?.companyLogo;
+    if (logo) await tx.company.updateMany({ where: { id: row.companyId, logoUrl: null }, data: { logoUrl: logo, logoCheckedAt: new Date() } });
+    const rows = [...new Map(jobs.map((job) => [job.id, fitPay(job)])).values()].map((job) => {
+      const place = parseLocation(job.hiresIn);
+      const workplace = job.workplace ?? "remote";
+      const usdMax = usdYear(job.salary, "max");
+      const description = job.description.join("\n");
+      return {
+        public_id: job.id,
+        external_id: job.id.startsWith(prefix) ? job.id.slice(prefix.length) : job.id,
+        title: job.title,
+        category: job.category,
+        employment_type: job.type,
+        apply_url: job.applyUrl,
+        description,
+        internship: isInternship(job.title, job.type),
+        experience_years: experienceYears(job.title, description),
+        location_text: job.hiresIn,
+        workplace,
+        // A hybrid job means living near its office, so it's never open to anyone anywhere.
+        anywhere: workplace === "remote" && place.anywhere,
+        countries: place.countries,
+        regions: place.regions,
+        salary_min: job.salary?.min ?? null,
+        salary_max: job.salary?.max ?? null,
+        salary_currency: job.salary?.currency ?? null,
+        salary_period: job.salary?.period ?? null,
+        usd_min: usdYear(job.salary, "min"),
+        usd_max: usdMax,
+        pay_sort: usdMax ?? -1,
+        posted_at: job.postedAt,
+      };
+    });
+
+    let changed = 0;
+    if (rows.length) {
+      // Y Combinator's job ids stay the same when a company's page there gets a new address, which makes
+      // it a new board: its jobs move along, as public_id can't be saved twice.
+      await tx.job.updateMany({
+        where: { publicId: { in: rows.map((r) => r.public_id) }, boardId: { not: row.id }, board: { ats: board.ats } },
+        data: { boardId: row.id },
+      });
+      changed = await tx.$executeRaw`
+        INSERT INTO jobs (public_id, board_id, external_id, company_id, company_name, title, category,
+          employment_type, apply_url, description, workplace, location_text, anywhere, countries, regions,
+          salary_min, salary_max, salary_currency, salary_period, salary_usd_year_min, salary_usd_year_max,
+          pay_sort, posted_at, internship, experience_years)
+        SELECT r.public_id, ${row.id}, r.external_id, ${row.companyId}, ${board.name}, r.title, r.category::"Category",
+          r.employment_type, r.apply_url, r.description, r.workplace::"Workplace", r.location_text, r.anywhere,
+          array(SELECT jsonb_array_elements_text(r.countries)), array(SELECT jsonb_array_elements_text(r.regions)),
+          r.salary_min, r.salary_max, r.salary_currency, r.salary_period::"PayPeriod", r.usd_min, r.usd_max,
+          r.pay_sort, r.posted_at, r.internship, r.experience_years
+        FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS r(
+          public_id text, external_id text, title text, category text, employment_type text, apply_url text,
+          description text, workplace text, location_text text, anywhere boolean, countries jsonb, regions jsonb,
+          salary_min numeric, salary_max numeric, salary_currency text, salary_period text,
+          usd_min int, usd_max int, pay_sort int, posted_at timestamptz,
+          internship boolean, experience_years smallint)
+        ON CONFLICT (board_id, external_id) DO UPDATE SET
+          company_id = excluded.company_id, company_name = excluded.company_name, title = excluded.title,
+          category = excluded.category, employment_type = excluded.employment_type, apply_url = excluded.apply_url,
+          description = excluded.description, workplace = excluded.workplace, location_text = excluded.location_text,
+          anywhere = excluded.anywhere,
+          countries = excluded.countries, regions = excluded.regions, salary_min = excluded.salary_min,
+          salary_max = excluded.salary_max, salary_currency = excluded.salary_currency,
+          salary_period = excluded.salary_period, salary_usd_year_min = excluded.salary_usd_year_min,
+          salary_usd_year_max = excluded.salary_usd_year_max, pay_sort = excluded.pay_sort,
+          posted_at = excluded.posted_at, internship = excluded.internship,
+          experience_years = excluded.experience_years, last_seen_at = now(), closed_at = NULL
+        -- Unchanged jobs aren't rewritten, so hourly imports don't churn the table and its search index.
+        WHERE jobs.closed_at IS NOT NULL
+          OR (jobs.company_id, jobs.company_name, jobs.title, jobs.category, jobs.employment_type, jobs.apply_url,
+              jobs.description, jobs.workplace, jobs.location_text, jobs.anywhere, jobs.countries, jobs.regions, jobs.salary_min,
+              jobs.salary_max, jobs.salary_currency, jobs.salary_period, jobs.posted_at, jobs.internship, jobs.experience_years)
+             IS DISTINCT FROM
+             (excluded.company_id, excluded.company_name, excluded.title, excluded.category, excluded.employment_type,
+              excluded.apply_url, excluded.description, excluded.workplace, excluded.location_text, excluded.anywhere, excluded.countries,
+              excluded.regions, excluded.salary_min, excluded.salary_max, excluded.salary_currency,
+              excluded.salary_period, excluded.posted_at, excluded.internship, excluded.experience_years)`;
+    }
+
+    const closed = await tx.job.updateMany({
+      where: { boardId: row.id, closedAt: null, externalId: { notIn: rows.map((r) => r.external_id) } },
+      data: { closedAt: new Date() },
+    });
+    await tx.board.update({
+      where: { id: row.id },
+      data: { active: true, lastCheckedAt: new Date(), lastOk: true, lastOkAt: new Date(), lastError: null, lastJobCount: rows.length },
+    });
+    return { listed: rows.length, changed, closed: closed.count, companyId: row.companyId };
+  }, { timeout: 60_000 });
+}
+
+/** How long a board may keep failing before its jobs are taken off the site. */
+export const FAILING_HOURS = 48;
+
+/**
+ * A board read that failed: its jobs stay as they were, so one bad read doesn't empty a company.
+ * After FAILING_HOURS without a good read (a deleted board, a company that moved hiring system)
+ * its jobs are closed. They open again if the board comes back.
+ */
+export async function saveBoardFailure(board: Board, origin: Origin, error: string) {
+  return prisma.$transaction(async (tx) => {
+    const row = await ensureBoard(tx, board, origin);
+    await tx.board.update({ where: { id: row.id }, data: { lastCheckedAt: new Date(), lastOk: false, lastError: error.slice(0, 500) } });
+    const since = row.lastOkAt ?? row.createdAt;
+    if (Date.now() - since.getTime() < FAILING_HOURS * 3_600_000) return { closed: 0 };
+    const closed = await tx.job.updateMany({ where: { boardId: row.id, closedAt: null }, data: { closedAt: new Date() } });
+    return { closed: closed.count };
+  });
+}
+
+/** Closes the jobs of boards no longer on our list or found for a Wellfound company. */
+export async function closeDroppedBoards(keep: Board[]) {
+  const keys = new Set(keep.map((b) => `${b.ats}:${b.token}`));
+  const boards = await prisma.board.findMany({ where: { active: true }, select: { id: true, ats: true, token: true } });
+  const dropped = boards.filter((b) => !keys.has(`${b.ats}:${b.token}`)).map((b) => b.id);
+  if (!dropped.length) return 0;
+  await prisma.board.updateMany({ where: { id: { in: dropped } }, data: { active: false } });
+  const closed = await prisma.job.updateMany({ where: { boardId: { in: dropped }, closedAt: null }, data: { closedAt: new Date() } });
+  return closed.count;
+}
+
+/**
+ * Hides open jobs that are the same role: same company, title (ignoring case and punctuation),
+ * city and workplace, whatever the pay. The fullest one is shown (with pay, then with a
+ * description, then the newest); the others point to it. Recomputed after each import, across all
+ * boards, so it also catches a company's role on two systems. Returns how many open jobs are hidden.
+ */
+export async function markDuplicates() {
+  await prisma.$transaction([
+    prisma.$executeRaw`
+      WITH ranked AS (
+        SELECT id, first_value(id) OVER (
+          PARTITION BY company_id,
+            btrim(lower(regexp_replace(title, '[^[:alnum:]]+', ' ', 'g'))),
+            -- The city: the location's first part, without "Remote", "Hybrid" or "On-site".
+            lower(btrim(split_part(regexp_replace(location_text, '\\m(remote|hybrid|on-?site)\\M[[:space:],:;()-]*', '', 'gi'), ',', 1))),
+            workplace
+          ORDER BY (salary_min IS NOT NULL) DESC, (description <> '') DESC, posted_at DESC, id
+        ) AS keep
+        FROM jobs WHERE closed_at IS NULL
+      )
+      UPDATE jobs SET duplicate_of = nullif(ranked.keep, jobs.id)
+      FROM ranked
+      WHERE ranked.id = jobs.id AND jobs.duplicate_of IS DISTINCT FROM nullif(ranked.keep, jobs.id)`,
+    prisma.job.updateMany({ where: { closedAt: { not: null }, duplicateOfId: { not: null } }, data: { duplicateOfId: null } }),
+  // Over every open job (60k+), this takes seconds: past Prisma's 5-second default.
+  ], { timeout: 120_000 });
+  return prisma.job.count({ where: { closedAt: null, duplicateOfId: { not: null } } });
+}

@@ -1,0 +1,60 @@
+.space { container-type: inline-size; margin-bottom: 16px; }
+.slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.slots li { display: grid; }
+.ad {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 64px; padding: 9px 11px;
+  border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); text-align: left; text-decoration: none;
+  transition: background-color .15s, border-color .15s;
+}
+a.ad:hover, button.ad:hover { border-color: #8ba08f; background: #f3f8ea; }
+.open { border: 1.5px dashed #a8b0a5; background: transparent; }
+.ad img, .plus { flex: none; width: 40px; height: 40px; border-radius: 8px; }
+.ad img { object-fit: contain; background: #fff; border: 1px solid var(--line); }
+.plus { display: grid; place-items: center; background: var(--wall); }
+.text { flex: 1; display: grid; gap: 1px; }
+.head { display: flex; align-items: center; gap: 8px; }
+.head strong { overflow: hidden; font-size: 15px; font-weight: 650; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.tag { display: inline-flex; align-items: center; gap: 4px; flex: none; margin-left: auto; padding: 0 6px; border-radius: 999px; background: #edf1e8; color: var(--ink-soft); font-size: 11px; font-weight: 600; }
+.about { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 13px; line-height: 1.3; color: var(--ink-soft); overflow-wrap: anywhere; }
+
+.modal {
+  display: block; max-width: min(520px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto;
+  padding: 22px 24px 16px; border: 0; border-radius: 9px; background: #fafbf7; color: var(--ink);
+}
+.modal > button:last-child { display: grid; place-items: center; width: 44px; height: 44px; top: 10px; right: 10px; background: transparent; }
+.title { padding-right: 40px; font-family: Georgia, serif; font-size: 26px; font-weight: 400; line-height: 1.08; letter-spacing: -.02em; }
+.intro { margin-top: 6px; font-size: 15px; line-height: 1.45; color: var(--ink-soft); }
+.intro a { text-decoration: underline; text-underline-offset: 3px; }
+.intro strong { color: var(--ink); }
+.form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; margin-top: 12px; }
+.form > :not(label), .form .full, .form .upload { grid-column: 1 / -1; }
+.form label { display: grid; align-content: start; gap: 4px; font-size: 15px; font-weight: 600; }
+.form input:not([type="file"]) { width: 100%; padding: 7px 12px; border: 1.5px solid #8b91a8; border-radius: 9px; background: #fff; color: var(--ink); font: 400 16px/1.4 var(--font-body), system-ui, sans-serif; }
+.form .upload { position: relative; display: flex; align-items: center; gap: 12px; padding: 7px; border: 1.5px dashed #a8b0a5; border-radius: 9px; cursor: pointer; }
+.optional { font-size: 13px; font-weight: 400; color: var(--ink-soft); }
+.upload:hover { background: #f3f8ea; }
+.upload:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+.upload small { display: block; font-size: 13px; font-weight: 400; color: var(--ink-soft); }
+/* The whole row is the file picker. */
+.upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.preview { display: grid; place-items: center; flex: none; width: 46px; height: 46px; overflow: hidden; border-radius: 9px; background: #e6f3d0; }
+.preview img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.modal .pay { width: 100%; min-height: 46px; margin-top: 2px; font-size: 16px; }
+.modal .pay:disabled { cursor: not-allowed; }
+.note { font-size: 13px; line-height: 1.45; color: var(--ink-soft); text-align: center; }
+.note svg { display: inline; vertical-align: -2px; }
+.error { margin-top: 8px; font-size: 15px; font-weight: 600; color: #b3261e; }
+.waiting { display: flex; align-items: center; gap: 10px; }
+.waiting svg { flex: none; animation: turn 1s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+
+@container (max-width: 780px) { .slots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Phones: one row to swipe through, so the jobs stay near the top. */
+@media (max-width: 640px) {
+  .modal { padding-inline: 18px; }
+  .form { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .form label { font-size: 14px; }
+  .form label .optional { font-size: 12px; }
+  .slots { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 78%; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+  .slots li { scroll-snap-align: start; }
+}

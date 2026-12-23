@@ -1,0 +1,134 @@
+/* Tailwind for the shadcn/ui components, without its reset: the site's own base styles stay as they are. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "tw-animate-css";
+@source "../components";
+
+:root {
+  --ink: #182e23;
+  --ink-soft: #526059;
+  --wall: #d2eca9;
+  --wall-shade: #eeb41c;
+  --sky: #eaf0e5;
+  --night: #172f24;
+  --tomato: #ff6c47;
+  --line: #d9dfd5;
+  /* Border of a text box or dropdown while you type in it. */
+  --field-focus: #4c8a3a;
+  --white: #fff;
+  /* Height of the site header, which stays at the top of the screen. */
+  --header-height: 65px;
+  --gutter: max(20px, calc((100vw - 1240px) / 2));
+  --display: var(--font-display), "Trebuchet MS", sans-serif;
+}
+
+/* shadcn/ui colour names, pointed at the site's palette. */
+@theme inline {
+  --color-background: var(--white);
+  --color-foreground: var(--ink);
+  --color-popover: var(--white);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--ink);
+  --color-primary-foreground: var(--white);
+  --color-muted: #eceef5;
+  --color-muted-foreground: var(--ink-soft);
+  --color-accent: #eceef5;
+  --color-accent-foreground: var(--ink);
+  --color-border: var(--line);
+  --color-input: #8b91a8;
+  --color-ring: var(--ink);
+  --color-destructive: #c62828;
+  --font-sans: var(--font-body), system-ui, sans-serif;
+}
+
+@layer base {
+  /* Borders are drawn only where a style asks for one, as Tailwind expects. */
+  *, *::before, *::after { border: 0 solid; }
+  *, *::before, *::after { box-sizing: border-box; min-width: 0; }
+  html { scroll-behavior: smooth; scroll-padding-top: var(--header-height); scrollbar-width: thin; scrollbar-gutter: stable; -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: #fafbf7;
+    color: var(--ink);
+    font: 400 16px/1.55 var(--font-body), system-ui, sans-serif;
+    overflow-x: clip;
+  }
+  h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+  ul, ol { list-style: none; }
+  h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.08; letter-spacing: -0.015em; text-wrap: balance; }
+  h2 { font-size: clamp(2rem, 1.4rem + 2.2vw, 3rem); }
+  a { color: inherit; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  svg { display: block; }
+}
+
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
+/* Text boxes and dropdowns: a green border instead of the offset outline links get.
+   Kept at low specificity so components can still style their own fields. */
+:where(input:not([type="radio"], [type="checkbox"]), select, textarea):focus-visible {
+  outline: none; border-color: var(--field-focus);
+}
+
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 22px;
+  border: 0; border-radius: 7px;
+  background: var(--ink); color: var(--white);
+  font-weight: 600; text-decoration: none; white-space: nowrap;
+  transition: background-color 0.15s;
+}
+.button:hover { background: #30503c; }
+.button:disabled { opacity: 0.6; cursor: progress; }
+
+/* An open window or menu hides the page's scrollbar. Its space stays reserved (scrollbar-gutter), so the margin
+   Radix adds instead isn't needed. That margin is rounded to whole pixels, which rewrapped text at some zoom levels. */
+html body[data-scroll-locked] { margin-right: 0 !important; }
+/* The reserved space is outside the backdrop, so it's dimmed to match. */
+html:has([data-slot="dialog-overlay"][data-state="open"]) { background: #7d7e7c; }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Each type of work keeps one colour everywhere it appears. */
+[data-category="engineering"] { --card: #cdeaf8; }
+[data-category="design"] { --card: #ffd8d3; }
+[data-category="product"] { --card: #e4dcfa; }
+[data-category="marketing"] { --card: #ffedaa; }
+[data-category="support"] { --card: #cff0dc; }
+[data-category="data"] { --card: #ffdfbd; }
+[data-category="sales"] { --card: #f6dcf1; }
+[data-category="operations"] { --card: #dfe5f1; }
+[data-category="finance"] { --card: #d9ecd2; }
+[data-category="people"] { --card: #fde2cf; }
+[data-category="healthcare"] { --card: #d4f0ee; }
+[data-category="education"] { --card: #fff1c9; }
+[data-category="hospitality"] { --card: #fbd9c4; }
+[data-category="retail"] { --card: #f9d9e6; }
+[data-category="logistics"] { --card: #e3e9c9; }
+[data-category="hardware"] { --card: #d6e2f5; }
+[data-category="science"] { --card: #e8dcf5; }
+[data-category="manufacturing"] { --card: #e5e0d4; }
+[data-category="trades"] { --card: #f3e3c3; }
+[data-category="security"] { --card: #dde3e8; }
+[data-category="realestate"] { --card: #e2efdc; }
+[data-category="other"] { --card: #efe8dc; }
+
+/* The country search box sits inside its dropdown, whose border already frames it. */
+[cmdk-input]:focus-visible { outline: none; }
+/* shadcn dropdown buttons: the same green border as text boxes, no outline or ring. */
+[data-slot="select-trigger"]:focus-visible, [data-slot="select-trigger"][data-state="open"],
+button[role="combobox"]:focus-visible, button[role="combobox"][aria-expanded="true"] {
+  outline: none; border-color: var(--field-focus); box-shadow: none;
+}
+/* Menu options show focus with their highlight colour. */
+[data-slot="select-item"]:focus-visible, [cmdk-item]:focus-visible { outline: none; }

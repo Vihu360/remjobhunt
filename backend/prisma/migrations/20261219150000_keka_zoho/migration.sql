@@ -1,0 +1,2 @@
+ALTER TYPE "Ats" ADD VALUE 'keka';
+ALTER TYPE "Ats" ADD VALUE 'zoho';

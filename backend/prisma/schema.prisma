@@ -1,0 +1,591 @@
+// Remote jobs: companies, their hiring-system boards, and the jobs read from them.
+// An import never deletes a job: one its board stops listing gets closedAt.
+//
+// Some of the database is written as SQL in the migrations, because this file can't say it:
+// the jobs.search column (a tsvector computed by Postgres), GIN indexes on the
+// countries, regions and search columns, and CHECK constraints. See prisma/migrations.
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  runtime                = "nodejs"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = "ts"
+  previewFeatures        = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Places -----------------------------------------------------------------------
+
+model Region {
+  code String @id // "europe", "emea", "north-america", ...
+  name String
+
+  @@map("regions")
+}
+
+model Country {
+  code    String   @id // ISO 3166-1 alpha-2, as "DE"
+  name    String
+  /// Region codes the country belongs to: DE is in europe and emea.
+  regions String[] @default([])
+
+  @@map("countries")
+}
+
+// Companies and boards ------------------------------------------------------------
+
+model Company {
+  id                   BigInt    @id @default(autoincrement())
+  /// "gitlab": the company name, lowercased, letters and digits only.
+  slug                 String    @unique
+  name                 String
+  careersUrl           String?   @map("careers_url")
+  /// The company's logo, from its board or careers page. https only.
+  logoUrl              String?   @map("logo_url")
+  /// When we last looked for a logo: each company is looked up once, then again after a month.
+  logoCheckedAt        DateTime? @map("logo_checked_at") @db.Timestamptz
+  /// What the company does, in its own words, from its board or careers page. Plain text, one paragraph a line.
+  description          String?
+  /// When we last looked for a description: each company is looked up once, then again after a month.
+  descriptionCheckedAt DateTime? @map("description_checked_at") @db.Timestamptz
+  /// The company's own website, when its board links to it. https or http.
+  websiteUrl           String?   @map("website_url")
+  /// When we last looked for a website for a company without one: again after a month.
+  websiteCheckedAt     DateTime? @map("website_checked_at") @db.Timestamptz
+  /// When we last looked for founders: each company is looked up once, then again after a month.
+  foundersCheckedAt    DateTime? @map("founders_checked_at") @db.Timestamptz
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  boards         Board[]
+  jobs           Job[]
+  founders       Founder[]
+  hiringContacts HiringContact[]
+
+  @@map("companies")
+}
+
+enum Ats {
+  greenhouse
+  ashby
+  lever
+  bamboohr
+  workday
+  workable
+  smartrecruiters
+  personio
+  recruitee
+  breezy
+  rippling
+  gem
+  teamtailor
+  pinpoint
+  oracle
+  keka
+  zoho
+  /// Not a hiring system: a YC company's jobs page, for YC companies whose own board we haven't found.
+  ycombinator
+}
+
+enum BoardOrigin {
+  /// On our own list in src/import/companies.ts.
+  curated
+  /// Found by searching for a Wellfound company's own board.
+  wellfound
+  /// Found by searching for the own board of a company hiring on We Work Remotely.
+  weworkremotely
+  /// Found by searching for the own board of a Y Combinator company hiring remotely.
+  ycombinator
+  /// Found by searching for the own board of a company hiring on Remote OK.
+  remoteok
+  /// Found by searching for the own board of a company hiring on NextLeap.
+  nextleap
+  /// Found by searching for the own board of a company listed on remjobs.works.
+  remjobs
+  /// Found in Common Crawl's public index of web pages: see found_boards.
+  commoncrawl
+  /// Found on an investor's portfolio job board (Getro): see portfolio_companies and found_boards.
+  portfolio
+  /// Linked from a Hacker News "Who is hiring?" post: see found_boards.
+  hackernews
+  /// Linked from or embedded on the company's own website: see website_searches and found_boards.
+  website
+  /// A Working Nomads job's apply link: see found_boards.
+  workingnomads
+  /// Found by searching for the own board of a company hiring on Himalayas.
+  himalayas
+}
+
+/// Job sites we read only to find companies that are hiring. Their jobs are never shown.
+/// Hiring-system boards found in Common Crawl's index of web pages, and what checking each found.
+/// Boards with jobs are read by every import.
+model FoundBoard {
+  ats         Ats
+  token       String
+  /// The company's name, from its careers page. Null until a check finds jobs.
+  companyName String?     @map("company_name")
+  /// Jobs listed at the last check, and how many of them the site shows (all but posts that only collect CVs).
+  jobs        Int         @default(0)
+  wanted      Int         @default(0)
+  /// Null when the board answered; otherwise why it didn't.
+  error       String?
+  checkedAt   DateTime    @map("checked_at") @db.Timestamptz
+  /// Where the board was first found; imports read it as this origin.
+  foundVia    BoardOrigin @default(commoncrawl) @map("found_via")
+
+  @@id([ats, token])
+  @@index([wanted])
+  @@map("found_boards")
+}
+
+/// A company on an investor's portfolio job board (a Getro board), and the hiring-system board its
+/// newest job's apply link names. Each company's job page is read once, then again after 30 days.
+model PortfolioCompany {
+  /// The portfolio board's host, like "jobs.accel.com", and the company's slug on it.
+  site      String
+  slug      String
+  name      String?
+  website   String?
+  /// The newest job's apply link on the company's own site, and the board it names, if on a system we read.
+  applyUrl  String?  @map("apply_url")
+  ats       Ats?
+  token     String?
+  checkedAt DateTime @map("checked_at") @db.Timestamptz
+
+  @@id([site, slug])
+  @@map("portfolio_companies")
+}
+
+/// The website search: a company whose own board the name search didn't find, looked for on its own
+/// website. One row a company, looked at again after 30 days.
+model WebsiteSearch {
+  companyKey  String   @id @map("company_key")
+  name        String
+  website     String?
+  /// board, other-system, job-data, careers-page, no-careers-page, robots, unreachable or no-website.
+  outcome     String
+  /// The board the site links to or embeds, on a hiring system we read.
+  ats         Ats?
+  token       String?
+  careersUrl  String?  @map("careers_url")
+  /// A hiring system we don't read yet, like "teamtailor".
+  otherSystem String?  @map("other_system")
+  /// Jobs its pages describe in schema.org JobPosting data.
+  jobPostings Int      @default(0) @map("job_postings")
+  checkedAt   DateTime @map("checked_at") @db.Timestamptz
+
+  @@index([outcome])
+  @@map("website_searches")
+}
+
+/// Where a job is done.
+enum Workplace {
+  remote
+  hybrid
+  onsite
+}
+
+enum DiscoverySource {
+  wellfound
+  weworkremotely
+  ycombinator
+  remoteok
+  nextleap
+  remjobs
+  himalayas
+}
+
+/// A company's public job board on a hiring system. One company can have several.
+model Board {
+  id            BigInt      @id @default(autoincrement())
+  companyId     BigInt      @map("company_id")
+  ats           Ats
+  /// The board's name on its system, as in boards.greenhouse.io/<token>.
+  token         String
+  origin        BoardOrigin
+  active        Boolean     @default(true)
+  lastCheckedAt DateTime?   @map("last_checked_at") @db.Timestamptz
+  lastOk        Boolean?    @map("last_ok")
+  /// The last time the board was read successfully.
+  lastOkAt      DateTime?   @map("last_ok_at") @db.Timestamptz
+  lastError     String?     @map("last_error")
+  lastJobCount  Int?        @map("last_job_count")
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz
+
+  company  Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  jobs     Job[]
+  searches BoardSearch[]
+
+  @@unique([ats, token])
+  @@index([companyId])
+  @@map("boards")
+}
+
+// Jobs ------------------------------------------------------------------------------
+
+enum Category {
+  /// Software engineering.
+  engineering
+  data
+  design
+  product
+  marketing
+  sales
+  support
+  operations
+  finance
+  people
+  healthcare
+  education
+  hospitality
+  retail
+  logistics
+  /// Engineering other than software: mechanical, electrical, civil and so on.
+  hardware
+  science
+  manufacturing
+  trades
+  security
+  realestate
+  other
+}
+
+enum PayPeriod {
+  year
+  month
+  hour
+}
+
+model Job {
+  id          BigInt @id @default(autoincrement())
+  /// "greenhouse-gitlab-8985068002": used in page links.
+  publicId    String @unique @map("public_id")
+  boardId     BigInt @map("board_id")
+  /// The job's id on its board.
+  externalId  String @map("external_id")
+  companyId   BigInt @map("company_id")
+  /// Copied from companies so the search column can include it.
+  companyName String @map("company_name")
+
+  title          String
+  category       Category
+  employmentType String?  @map("employment_type")
+  /// An internship, by its title or employmentType.
+  internship     Boolean  @default(false)
+  /// Fewest years of experience asked for, read from the title and description. 0: none needed. Null: not stated.
+  experienceYears Int?    @map("experience_years") @db.SmallInt
+  /// The company's own application page. Always https.
+  applyUrl       String   @map("apply_url")
+  /// Plain text: one paragraph, or "• item", per line.
+  description    String   @default("")
+
+  /// Remote, hybrid (some days at an office) or on-site.
+  workplace    Workplace @default(remote)
+  /// Where the person hired may live, in the company's words.
+  locationText String    @map("location_text")
+  /// Open to people anywhere: no country or region limit.
+  anywhere     Boolean   @default(false)
+  /// ISO country codes read from locationText.
+  countries    String[]  @default([])
+  /// Region codes read from locationText.
+  regions      String[]  @default([])
+
+  /// Pay as published.
+  salaryMin      Decimal?   @map("salary_min") @db.Decimal(14, 2)
+  salaryMax      Decimal?   @map("salary_max") @db.Decimal(14, 2)
+  salaryCurrency String?    @map("salary_currency") @db.Char(3)
+  salaryPeriod   PayPeriod? @map("salary_period")
+  /// Yearly pay in US dollars, for sorting and the pay filter. Only set for pay in USD.
+  usdYearMin     Int?       @map("salary_usd_year_min")
+  usdYearMax     Int?       @map("salary_usd_year_max")
+  /// usdYearMax, or -1 without it: the "best paid first" sort key.
+  paySort        Int        @default(-1) @map("pay_sort")
+
+  /// Team time zone and core hours, when an employer gives them.
+  teamZone  String?  @map("team_zone")
+  coreStart Decimal? @map("core_start") @db.Decimal(4, 2)
+  coreEnd   Decimal? @map("core_end") @db.Decimal(4, 2)
+
+  postedAt    DateTime  @map("posted_at") @db.Timestamptz
+  firstSeenAt DateTime  @default(now()) @map("first_seen_at") @db.Timestamptz
+  lastSeenAt  DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz
+  /// Set when its board stops listing it. Only open jobs are shown.
+  closedAt    DateTime? @map("closed_at") @db.Timestamptz
+  /// closedAt is set. Computed by Postgres, so it can't disagree with closedAt.
+  isClosed    Boolean   @default(dbgenerated("(closed_at IS NOT NULL)")) @map("is_closed")
+
+  /// Another open job a job seeker couldn't tell apart from this one (same company, title,
+  /// location and pay). Set after each import; lists show only jobs where this is null.
+  duplicateOfId BigInt? @map("duplicate_of")
+
+  /// Title, company, location and description for full-text search. Computed by Postgres.
+  search Unsupported("tsvector")? @default(dbgenerated("(((setweight(to_tsvector('english'::regconfig, title), 'A'::\"char\") || setweight(to_tsvector('simple'::regconfig, company_name), 'A'::\"char\")) || setweight(to_tsvector('simple'::regconfig, location_text), 'B'::\"char\")) || setweight(to_tsvector('english'::regconfig, \"left\"(description, 4000)), 'D'::\"char\"))"))
+
+  board       Board      @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  company     Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  duplicateOf Job?       @relation("Duplicates", fields: [duplicateOfId], references: [id], onDelete: SetNull)
+  duplicates  Job[]      @relation("Duplicates")
+  savedBy     SavedJob[]
+
+  @@unique([boardId, externalId])
+  // Lists show open jobs only, newest or best paid first, paged by (sort value, id).
+  @@index([postedAt(sort: Desc), id(sort: Desc)], map: "jobs_open_newest", where: raw("closed_at IS NULL"))
+  @@index([category, postedAt(sort: Desc), id(sort: Desc)], map: "jobs_open_category", where: raw("closed_at IS NULL"))
+  @@index([companyId, postedAt(sort: Desc)], map: "jobs_open_company", where: raw("closed_at IS NULL"))
+  @@index([paySort(sort: Desc), id(sort: Desc)], map: "jobs_open_pay", where: raw("closed_at IS NULL"))
+  @@index([postedAt(sort: Desc), id(sort: Desc)], map: "jobs_open_anywhere", where: raw("closed_at IS NULL AND anywhere"))
+  @@index([postedAt(sort: Desc), id(sort: Desc)], map: "jobs_open_internship", where: raw("closed_at IS NULL AND internship"))
+  @@index([experienceYears, postedAt(sort: Desc), id(sort: Desc)], map: "jobs_open_experience", where: raw("closed_at IS NULL"))
+  @@index([countries(ops: ArrayOps)], type: Gin, map: "jobs_countries", where: raw("closed_at IS NULL"))
+  @@index([regions(ops: ArrayOps)], type: Gin, map: "jobs_regions", where: raw("closed_at IS NULL"))
+  @@index([search], type: Gin, map: "jobs_search", where: raw("closed_at IS NULL"))
+  @@index([boardId], map: "jobs_board")
+  @@map("jobs")
+}
+
+// Finding companies: job sites read only to learn who is hiring -----------------------------
+
+/// The last listing read from each discovery site. Never shown: its jobs appear only from the company's own board.
+model DiscoveryListing {
+  /// "wellfound-4762824", "weworkremotely-acme-senior-engineer"
+  id             String          @id
+  source         DiscoverySource
+  /// The company name, lowercased, letters and digits only.
+  companyKey     String          @map("company_key")
+  companyName    String          @map("company_name")
+  /// The company's board name, when the site gave it.
+  companySlug    String?         @map("company_slug")
+  /// The hiring system the site linked to or copied the job from, if any.
+  atsHint        String?         @map("ats_hint")
+  title          String
+  locationText   String          @map("location_text")
+  employmentType String?         @map("employment_type")
+  salary         Json?
+  /// The job's page on the site. Kept for sites whose jobs are shown: Y Combinator.
+  applyUrl       String?         @map("apply_url")
+  /// Plain text, one line a paragraph. Kept for sites whose jobs are shown.
+  description    String          @default("")
+  postedAt       DateTime        @map("posted_at") @db.Timestamptz
+  seenAt         DateTime        @default(now()) @map("seen_at") @db.Timestamptz
+  /// The company's website, when the site gives it (remjobs); "" when its page names none.
+  website        String?
+
+  @@index([companyKey])
+  @@index([source])
+  @@map("discovery_listings")
+}
+
+/// What the search for each listed company's own board found. One row a company, whichever site listed it.
+model BoardSearch {
+  companyKey String          @id @map("company_key")
+  name       String
+  /// The site the company was first found on.
+  source     DiscoverySource @default(wellfound)
+  /// Null when no board was found.
+  boardId    BigInt?         @map("board_id")
+  careersUrl String?         @map("careers_url")
+  /// How many of its listed titles that board had.
+  matched    Int             @default(0)
+  /// Whether the site gave the company's board name and system when it was checked.
+  hinted     Boolean         @default(false)
+  checkedAt  DateTime        @map("checked_at") @db.Timestamptz
+
+  board Board? @relation(fields: [boardId], references: [id], onDelete: SetNull)
+
+  @@index([boardId])
+  @@map("board_searches")
+}
+
+// Everything else ----------------------------------------------------------------------
+
+enum SubscriberKind {
+  candidate
+  employer
+}
+
+/// A brand's ad on the jobs page, live while its subscription is paid.
+model Ad {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Secret: the advertiser's own link to see how the ad stands.
+  token          String    @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name           String
+  description    String
+  /// Where a click goes, https only. Null: the ad isn't a link.
+  link           String?
+  email          String
+  image          Bytes
+  imageType      String    @map("image_type")
+  /// Who was signed in when it was made, to list it under their account. Null: nobody.
+  accountId      BigInt?   @map("account_id")
+  /// Taken down by us, paid or not.
+  hidden         Boolean   @default(false)
+  dodoCustomerId String?   @map("dodo_customer_id")
+  /// Dodo's id of the payment for it. Null until it's paid for.
+  paymentId      String?   @unique @map("payment_id")
+  /// When its paid time ends. Null before it's paid for, and after a full refund.
+  liveUntil      DateTime? @map("live_until") @db.Timestamptz
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  account Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@index([accountId])
+  @@index([dodoCustomerId])
+  @@map("ads")
+}
+
+model Subscriber {
+  id        BigInt         @id @default(autoincrement())
+  /// Stored lowercased.
+  email     String
+  kind      SubscriberKind
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([email, kind])
+  @@map("subscribers")
+}
+
+model ImportRun {
+  id           BigInt    @id @default(autoincrement())
+  startedAt    DateTime  @default(now()) @map("started_at") @db.Timestamptz
+  finishedAt   DateTime? @map("finished_at") @db.Timestamptz
+  boardsOk     Int?      @map("boards_ok")
+  boardsFailed Int?      @map("boards_failed")
+  jobsOpen     Int?      @map("jobs_open")
+  error        String?
+
+  @@map("import_runs")
+}
+
+// Founders and hiring contacts ------------------------------------------------------------
+
+/// Where a founder's name came from.
+enum FounderSource {
+  /// The company's Y Combinator page, which lists its founders.
+  ycombinator
+  /// Wikidata's "founded by", for a company whose official website there matches ours.
+  wikidata
+}
+
+/// A person who founded the company, as a public source lists them.
+model Founder {
+  id          BigInt        @id @default(autoincrement())
+  companyId   BigInt        @map("company_id")
+  name        String
+  /// "Founder/CEO", when the source gives one.
+  title       String?
+  /// Public profile links the source gives. https only.
+  linkedinUrl String?       @map("linkedin_url")
+  twitterUrl  String?       @map("twitter_url")
+  source      FounderSource
+  /// The page that lists the founder: the YC company page or the Wikidata item.
+  sourceUrl   String        @map("source_url")
+  /// Order on the source page.
+  position    Int           @default(0)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, name])
+  @@map("founders")
+}
+
+enum ContactKind {
+  email
+  phone
+}
+
+/// A recruiting email or phone number a company published in one of its own job descriptions.
+/// Rebuilt from the open jobs after each import.
+model HiringContact {
+  id        BigInt      @id @default(autoincrement())
+  companyId BigInt      @map("company_id")
+  kind      ContactKind
+  /// "careers@acme.com", or the number as written.
+  value     String
+  /// The sentence it appeared in, shown with it.
+  context   String
+  /// The open job whose description has it.
+  jobId     BigInt      @map("job_id")
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, value])
+  @@map("hiring_contacts")
+}
+
+// Accounts and premium ----------------------------------------------------------------------
+
+/// Someone who signed up, to buy premium.
+model Account {
+  id             BigInt   @id @default(autoincrement())
+  /// Stored lowercased.
+  email          String   @unique
+  /// scrypt, with its salt: see src/accounts.ts.
+  passwordHash   String   @map("password_hash")
+  /// Their customer at Dodo Payments, made at their first checkout.
+  dodoCustomerId String?  @unique @map("dodo_customer_id")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  sessions      AccountSession[]
+  subscriptions Subscription[]
+  savedJobs     SavedJob[]
+  ads           Ad[]
+
+  @@map("accounts")
+}
+
+/// A signed-in browser.
+model AccountSession {
+  /// SHA-256 of the token in the browser's cookie: the token itself isn't saved.
+  tokenHash String   @id @map("token_hash")
+  accountId BigInt   @map("account_id")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+  @@map("account_sessions")
+}
+
+/// A premium subscription, as Dodo Payments last described it.
+model Subscription {
+  /// Dodo's id, "sub_...".
+  id                String   @id
+  accountId         BigInt   @map("account_id")
+  /// "1-month": a plan in src/payments.ts.
+  plan              String
+  /// Dodo's status: active, past_due, on_hold, cancelled, ...
+  status            String
+  /// When the paid period ends, and the next payment is due.
+  nextBillingAt     DateTime @map("next_billing_at") @db.Timestamptz
+  /// Stops at nextBillingAt instead of renewing.
+  cancelAtPeriodEnd Boolean  @map("cancel_at_period_end")
+  createdAt         DateTime @map("created_at") @db.Timestamptz
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+  @@map("subscriptions")
+}
+
+/// A job someone bookmarked. Signed-out people's bookmarks stay in their browser, and move here when they sign in.
+model SavedJob {
+  accountId BigInt   @map("account_id")
+  jobId     BigInt   @map("job_id")
+  savedAt   DateTime @default(now()) @map("saved_at") @db.Timestamptz
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  job     Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@id([accountId, jobId])
+  @@index([jobId])
+  @@map("saved_jobs")
+}

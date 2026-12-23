@@ -1,0 +1,20 @@
+.crumbs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; font-size: 14px; color: var(--ink-soft); }
+.crumbs a { color: inherit; text-underline-offset: 4px; }
+.intro { max-width: 70ch; margin: 14px 0 28px; font-size: clamp(16px, 1.2vw, 19px); line-height: 1.55; color: var(--ink-soft); }
+.intro a { color: var(--ink); text-underline-offset: 4px; }
+
+.faq { margin-top: clamp(48px, 6vw, 80px); padding-top: 32px; border-top: 1px solid var(--line); }
+.faq h2, .places h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: -.04em; font-size: clamp(28px, 3vw, 42px); }
+.faq dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 40px; margin-top: 24px; }
+.faq dl > div { border-top: 1px solid #97a497; padding-top: 14px; }
+.faq dt { font-weight: 650; font-size: 19px; }
+.faq dd { margin-top: 8px; max-width: 62ch; line-height: 1.55; }
+
+.places { margin-top: clamp(40px, 5vw, 64px); }
+.places ul { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; padding: 0; list-style: none; }
+.places a { display: inline-block; padding: 8px 16px; border: 1px solid #a8b0a5; border-radius: 30px; color: var(--ink); text-decoration: none; font-size: 15px; }
+.places a:hover { background: #e9eddf; }
+
+@media (max-width: 760px) {
+  .faq dl { grid-template-columns: minmax(0, 1fr); }
+}

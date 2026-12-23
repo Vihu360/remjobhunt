@@ -1,0 +1,706 @@
+import type { Workplace } from "../jobs.ts";
+import type { BoardJob, KnownJobs } from "./ats.ts";
+import type { Ats } from "./companies.ts";
+import { clip, getJson, httpsOnly, postedDate, READ_DAYS, salary, USER_AGENT, workplaceOf } from "./http.ts";
+import { decodeEntities, guessCategory, htmlToLines } from "./text.ts";
+import { parsePay } from "./wellfound.ts";
+
+/**
+ * Readers for Workday, Workable, SmartRecruiters, Personio, Recruitee, Breezy, Rippling, Gem,
+ * Teamtailor, Pinpoint and Oracle. Each reads a
+ * company's public careers data, keeps the date the board gives (a job without one is dropped),
+ * and links to the job's page on the company's board. Boards that list newest first are read
+ * only back to READ_DAYS; a job's details are asked for only when no earlier import saved them.
+ */
+
+type Base = { company: string; source: Ats };
+const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
+const country = (code: unknown) => {
+  if (typeof code !== "string" || !/^[a-z]{2}$/i.test(code)) return typeof code === "string" ? code : "";
+  try {
+    return countryNames.of(code.toUpperCase()) ?? code;
+  } catch {
+    return code;
+  }
+};
+const place = (...parts: unknown[]) => [...new Set(parts.map((p) => String(p ?? "").trim()).filter(Boolean))].join(", ");
+const daysAgo = (iso: string) => (Date.now() - Date.parse(iso)) / 86_400_000;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * New jobs whose details one read of a board asks for, newest first; the next imports get the rest.
+ * Without it a company posting thousands of jobs would hold up the hourly import.
+ */
+export const NEW_PER_READ = 100;
+/** The jobs to read now: all the ones saved before, and the newest NEW_PER_READ others. Exported for tests. */
+export function dueNow<T>(listed: T[], isSaved: (item: T) => boolean, limit = NEW_PER_READ) {
+  let left = limit;
+  return listed.filter((item) => isSaved(item) || left-- > 0);
+}
+
+/** Runs `task` on each item, `workers` at a time. */
+async function each<T>(items: T[], workers: number, task: (item: T) => Promise<void>) {
+  const queue = [...items];
+  await Promise.all(Array.from({ length: workers }, async () => {
+    for (let item = queue.shift(); item !== undefined; item = queue.shift()) await task(item);
+  }));
+}
+
+async function getText(url: string) {
+  const response = await fetch(url, { headers: { "user-agent": USER_AGENT }, signal: AbortSignal.timeout(30_000) });
+  if (!response.ok) throw new Error(`${response.status} ${response.statusText} from ${url}`);
+  return response.text();
+}
+
+/** The schema.org JobPosting a careers page carries for search engines, if any. */
+export function jobPostingLd(html: string): Record<string, any> | null {
+  for (const [, json] of html.matchAll(/<script[^>]+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const data = JSON.parse(json);
+      const found = [data, ...(Array.isArray(data) ? data : []), ...(data?.["@graph"] ?? [])].find((d) => d?.["@type"] === "JobPosting");
+      if (found) return found;
+    } catch {
+      // Not valid JSON: try the next block.
+    }
+  }
+  return null;
+}
+
+// Workday ------------------------------------------------------------------------------------
+
+/** "Posted Today", "Posted Yesterday", "Posted 3 Days Ago", "Posted 30+ Days Ago": days since posting. */
+export function workdayAge(text: unknown) {
+  const value = String(text ?? "").toLowerCase();
+  if (value.includes("today")) return 0;
+  if (value.includes("yesterday")) return 1;
+  const days = value.match(/(\d+)\+?\s*day/);
+  return days ? Number(days[1]) + (value.includes("+") ? 1 : 0) : Infinity;
+}
+
+/**
+ * Every Workday request goes through here. Workday counts requests across all the companies on one of
+ * its servers (wd1, wd3, wd5…) and refuses everyone's (429) after a burst, so each server gets one
+ * request at a time, spaced out. After a refusal it rests; until then its boards fail fast and keep their jobs.
+ */
+const WORKDAY_GAP_MS = 800;
+const WORKDAY_REST_MS = 3 * 60_000;
+const workdayServers = new Map<string, { turn: Promise<unknown>; restingUntil: number }>();
+export async function workdayJson(url: string, body?: unknown) {
+  const name = new URL(url).hostname.split(".")[1];
+  const server = workdayServers.get(name) ?? { turn: Promise.resolve(), restingUntil: 0 };
+  workdayServers.set(name, server);
+  const request = server.turn.then(async () => {
+    if (Date.now() < server.restingUntil) throw new Error(`429 ${name} is resting, not asked: ${url}`);
+    const response = await fetch(url, {
+      method: body === undefined ? "GET" : "POST",
+      headers: { "user-agent": USER_AGENT, accept: "application/json", ...(body !== undefined && { "content-type": "application/json" }) },
+      body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(30_000),
+    });
+    if (response.status === 429) server.restingUntil = Date.now() + WORKDAY_REST_MS;
+    if (!response.ok) throw new Error(`${response.status} ${response.statusText} from ${url}`);
+    if (!response.headers.get("content-type")?.includes("json")) throw new Error(`200 Not a job board: ${url}`);
+    return (await response.json()) as unknown;
+  });
+  server.turn = request.catch(() => {}).then(() => sleep(WORKDAY_GAP_MS));
+  return request;
+}
+
+const IN_INDIA = /\b(india|bangalore|bengaluru|hyderabad|mumbai|pune|chennai|gurgaon|gurugram|noida|delhi|kolkata|ahmedabad|kochi|coimbatore|jaipur)\b/i;
+/**
+ * The search filter that keeps a Workday board's jobs in India: its country filter when it has one,
+ * otherwise every Indian place in its location filter. Null when it has no jobs there. Exported for tests.
+ */
+export function workdayIndia(facets: any[]): Record<string, string[]> | null {
+  const values: { param: string; name: string; id: string }[] = [];
+  const walk = (list: any[], param: string) => {
+    for (const v of list) {
+      if (v.values) walk(v.values, v.facetParameter ?? param);
+      else if (v.id) values.push({ param, name: String(v.descriptor ?? ""), id: v.id });
+    }
+  };
+  walk(facets, "");
+  const places = values.filter((v) => /location|country/i.test(v.param));
+  const country = places.find((v) => /^india$/i.test(v.name.trim()));
+  if (country) return { [country.param]: [country.id] };
+  const cities = places.filter((v) => IN_INDIA.test(v.name));
+  return cities.length ? { [cities[0].param]: cities.filter((v) => v.param === cities[0].param).map((v) => v.id) } : null;
+}
+
+/** New jobs asked for in one read of a Workday board: fewer than elsewhere, as its requests are spaced out. */
+const WORKDAY_NEW_PER_READ = 25;
+
+/** A Workday board's token: "tenant.wdN/site", as in https://tenant.wdN.myworkdayjobs.com/site. */
+export function workdayParts(token: string) {
+  const [host, site] = token.split("/");
+  return { host: `https://${host}.myworkdayjobs.com`, tenant: host.split(".")[0], site };
+}
+
+const WORKDAY_REMOTE: Record<string, Workplace> = { remote: "remote", "fully remote": "remote", hybrid: "hybrid", flexible: "hybrid", "on-site": "onsite", onsite: "onsite", "on site": "onsite" };
+
+async function readWorkday(token: string, base: Base, known?: KnownJobs, only?: "IN"): Promise<BoardJob[]> {
+  const { host, tenant, site } = workdayParts(token);
+  const api = `${host}/wday/cxs/${tenant}/${site}`;
+  // Newest first: stop at the first job older than READ_DAYS. At most 50 pages (1,000 jobs).
+  const listed: { externalPath: string; title: string }[] = [];
+  let appliedFacets: Record<string, string[]> = {};
+  if (only) {
+    const { facets } = (await workdayJson(`${api}/jobs`, { appliedFacets: {}, limit: 1, offset: 0, searchText: "" })) as { facets?: any[] };
+    const india = workdayIndia(facets ?? []);
+    if (!india) return [];
+    appliedFacets = india;
+  }
+  for (let offset = 0; offset < 1000; offset += 20) {
+    const page = (await workdayJson(`${api}/jobs`, { appliedFacets, limit: 20, offset, searchText: "" })) as { jobPostings?: any[] };
+    const posts = page.jobPostings ?? [];
+    const fresh = posts.filter((post) => workdayAge(post.postedOn) <= READ_DAYS && typeof post.externalPath === "string");
+    listed.push(...fresh);
+    if (posts.length < 20 || fresh.length < posts.length) break;
+  }
+
+  const jobs: BoardJob[] = [];
+  // A job whose details fail is read next time; after a refusal the rest wait for the next import.
+  let refused = 0;
+  const due = dueNow(listed, (post) => known?.has(post.externalPath.split("/").pop()!) ?? false, WORKDAY_NEW_PER_READ);
+  await each(due, 2, async (post) => {
+    const id = post.externalPath.split("/").pop()!;
+    const saved = known?.get(id);
+    const title = decodeEntities(String(post.title ?? "")).trim();
+    if (!title) return;
+    if (saved) {
+      const { remote, workplace } = workplaceOf(null, saved.hiresIn);
+      jobs.push({ ...base, id: `workday-${encodeURIComponent(token)}-${id}`, title, remote, workplace, category: guessCategory(title, ""), type: null,
+        applyUrl: `${host}/${site}${post.externalPath}`, teamZone: null, coreHours: null, ...saved });
+      return;
+    }
+    if (refused) return;
+    const info = await workdayJson(`${api}${post.externalPath}`)
+      .then((d) => (d as { jobPostingInfo?: any }).jobPostingInfo)
+      .catch((error) => { if (/^429 /.test(String(error.message))) refused++; return null; });
+    if (!info || info.posted === false || info.canApply === false) return;
+    const postedAt = postedDate(info.startDate);
+    if (!postedAt) return;
+    const where = [info.location, ...(info.additionalLocations ?? [])].filter(Boolean).join("; ");
+    const label = WORKDAY_REMOTE[String(info.remoteType ?? "").toLowerCase()] ?? null;
+    jobs.push({
+      ...base, id: `workday-${encodeURIComponent(token)}-${id}`, title, ...workplaceOf(label, where),
+      category: guessCategory(title, String(info.jobFamily ?? "")), type: info.timeType ?? null,
+      hiresIn: clip(place(where, info.country?.descriptor) || "On-site"),
+      applyUrl: httpsOnly(info.externalUrl) ?? `${host}/${site}${post.externalPath}`,
+      salary: null, postedAt, teamZone: null, coreHours: null, description: htmlToLines(String(info.jobDescription ?? "")),
+    });
+  });
+  return jobs;
+}
+
+/** The company's name from its Workday careers page ("CAREERS AT NVIDIA" → "NVIDIA"). */
+export async function workdayName(token: string) {
+  const { host, tenant, site } = workdayParts(token);
+  const html = await getText(`${host}/${site}`).catch(() => "");
+  const title = html.match(/<meta[^>]+property="og:title"[^>]+content="([^"]+)"/i)?.[1];
+  const name = title ? decodeEntities(title).replace(/^\s*(careers|jobs)\s+(at|@|with)\s+/i, "").replace(/\s+(careers|jobs)\s*$/i, "").trim() : "";
+  return name || tenant;
+}
+
+// Workable -----------------------------------------------------------------------------------
+
+const WORKABLE_PLACE: Record<string, Workplace> = { remote: "remote", hybrid: "hybrid", on_site: "onsite" };
+
+async function readWorkable(token: string, base: Base): Promise<BoardJob[]> {
+  const account = encodeURIComponent(token);
+  const data = (await getJson(`https://apply.workable.com/api/v1/widget/accounts/${account}?details=true`)) as { name?: string; jobs?: any[] };
+  // The newer API says remote, hybrid or on-site; the widget only says remote or not.
+  const workplaces = new Map<string, Workplace>();
+  try {
+    let next: string | undefined;
+    do {
+      const page = (await getJson(`https://apply.workable.com/api/v3/accounts/${account}/jobs`, {
+        query: "", location: [], department: [], worktype: [], remote: [], ...(next && { token: next }),
+      })) as { results?: any[]; nextPage?: string };
+      for (const r of page.results ?? []) if (WORKABLE_PLACE[r.workplace]) workplaces.set(r.shortcode, WORKABLE_PLACE[r.workplace]);
+      next = page.nextPage;
+    } while (next);
+  } catch {
+    // The widget's remote flag will do.
+  }
+  return (data.jobs ?? []).flatMap((job): BoardJob[] => {
+    const postedAt = postedDate(job.published_on ?? job.created_at);
+    const applyUrl = httpsOnly(job.url) ?? httpsOnly(job.shortlink);
+    const title = decodeEntities(String(job.title ?? "")).trim();
+    if (!postedAt || !applyUrl || !title) return [];
+    const locations = (job.locations ?? []).map((l: any) => place(l.city, l.region, l.country));
+    const where = locations.join("; ") || place(job.city, job.state, job.country);
+    const label = workplaces.get(job.shortcode) ?? (job.telecommuting ? "remote" : null);
+    return [{
+      ...base, company: base.company, id: `workable-${account}-${job.shortcode}`, title, ...workplaceOf(label, where),
+      category: guessCategory(title, `${job.department ?? ""} ${job.function ?? ""}`), type: job.employment_type || null,
+      hiresIn: clip(where || "On-site"), applyUrl, salary: null, postedAt, teamZone: null, coreHours: null,
+      description: htmlToLines([job.description, job.requirements, job.benefits].filter(Boolean).join("\n")),
+    }];
+  });
+}
+
+// SmartRecruiters ----------------------------------------------------------------------------
+
+async function readSmartRecruiters(token: string, base: Base, known?: KnownJobs, only?: "IN"): Promise<BoardJob[]> {
+  const company = encodeURIComponent(token);
+  // Newest first: stop at the first job older than READ_DAYS. At most 1,000 jobs.
+  const listed: any[] = [];
+  for (let offset = 0; offset < 1000; offset += 100) {
+    const page = (await getJson(`https://api.smartrecruiters.com/v1/companies/${company}/postings?limit=100&offset=${offset}${only ? `&country=${only.toLowerCase()}` : ""}`)) as { content?: any[] };
+    const posts = page.content ?? [];
+    const fresh = posts.filter((p) => { const at = postedDate(p.releasedDate); return at && daysAgo(at) <= READ_DAYS; });
+    listed.push(...fresh);
+    if (posts.length < 100 || fresh.length < posts.length) break;
+  }
+
+  const jobs: BoardJob[] = [];
+  await each(dueNow(listed, (post) => known?.has(String(post.id)) ?? false), 4, async (post) => {
+    const postedAt = postedDate(post.releasedDate)!;
+    const title = decodeEntities(String(post.name ?? "")).trim();
+    const loc = post.location ?? {};
+    const where = place(loc.city, loc.region, country(loc.country));
+    const label: Workplace = loc.remote ? "remote" : loc.hybrid ? "hybrid" : "onsite";
+    const common = {
+      ...base, id: `smartrecruiters-${company}-${post.id}`, title, ...workplaceOf(label, where),
+      category: guessCategory(title, String(post.function?.label ?? "")), type: post.typeOfEmployment?.label ?? null,
+      applyUrl: `https://jobs.smartrecruiters.com/${company}/${encodeURIComponent(post.id)}`, teamZone: null, coreHours: null,
+    };
+    if (!title) return;
+    const saved = known?.get(String(post.id));
+    if (saved) {
+      jobs.push({ ...common, ...saved, postedAt });
+      return;
+    }
+    const detail = (await getJson(`https://api.smartrecruiters.com/v1/companies/${company}/postings/${encodeURIComponent(post.id)}`).catch(() => null)) as any;
+    // Read next time rather than shown without a description.
+    if (!detail) return;
+    const sections = detail?.jobAd?.sections ?? {};
+    jobs.push({
+      ...common, applyUrl: httpsOnly(detail?.postingUrl) ?? common.applyUrl,
+      hiresIn: clip((loc.remote ? `Remote, ${where}` : where) || "On-site"), salary: null, postedAt,
+      description: htmlToLines(["companyDescription", "jobDescription", "qualifications", "additionalInformation"]
+        .map((key) => sections[key]?.text).filter(Boolean).join("\n")),
+    });
+  });
+  return jobs;
+}
+
+// Personio -----------------------------------------------------------------------------------
+
+const xmlText = (xml: string, tag: string) => {
+  const value = xml.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`))?.[1] ?? "";
+  return decodeEntities(value.replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/, "$1")).trim();
+};
+
+/** The description blocks of a Personio job page, for feeds that leave descriptions out. */
+async function personioDescription(url: string) {
+  const html = await getText(url).catch(() => "");
+  const start = html.indexOf("jb-description-item");
+  if (start < 0) return [];
+  let block = html.slice(html.lastIndexOf("<div", start), start + 30_000);
+  for (const stop of ["<form", "application-form", "<footer"]) {
+    const at = block.indexOf(stop);
+    if (at > 0) block = block.slice(0, at);
+  }
+  return htmlToLines(block);
+}
+
+async function readPersonio(token: string, base: Base, known?: KnownJobs): Promise<BoardJob[]> {
+  // Companies are on jobs.personio.de or jobs.personio.com.
+  let host = `https://${token}.jobs.personio.de`;
+  let xml = await getText(`${host}/xml`).catch(() => "");
+  if (!xml.includes("<workzag-jobs")) {
+    host = `https://${token}.jobs.personio.com`;
+    xml = await getText(`${host}/xml`);
+    if (!xml.includes("<workzag-jobs")) throw new Error(`200 Not a job board: ${host}/xml`);
+  }
+  const jobs = [...xml.matchAll(/<position>([\s\S]*?)<\/position>/g)].flatMap(([, position]): BoardJob[] => {
+    const id = xmlText(position, "id");
+    const title = xmlText(position, "name");
+    const postedAt = postedDate(xmlText(position, "createdAt"));
+    if (!id || !title || !postedAt) return [];
+    const offices = [xmlText(position, "office"), ...[...position.matchAll(/<additionalOffice>([\s\S]*?)<\/additionalOffice>/g)].map((m) => decodeEntities(m[1]).trim())]
+      .filter(Boolean).join("; ");
+    const sections = [...position.matchAll(/<jobDescription>([\s\S]*?)<\/jobDescription>/g)]
+      .map(([, d]) => `<h3>${xmlText(d, "name")}</h3>${xmlText(d, "value")}`).join("\n");
+    return [{
+      ...base, company: xmlText(position, "subcompany") || base.company, id: `personio-${encodeURIComponent(token)}-${id}`, title,
+      ...workplaceOf(null, `${offices} ${title}`),
+      category: guessCategory(title, `${xmlText(position, "department")} ${xmlText(position, "occupationCategory")}`),
+      type: xmlText(position, "schedule") || null, hiresIn: clip(offices || "On-site"),
+      applyUrl: httpsOnly(xmlText(position, "applyUrl")) ?? `${host}/job/${id}`,
+      salary: null, postedAt, teamZone: null, coreHours: null, description: htmlToLines(sections),
+    }];
+  });
+  // Some companies' feeds leave descriptions out: read them from the job's page, once.
+  await each(jobs.filter((job) => !job.description.length), 2, async (job) => {
+    const id = job.id.split("-").pop()!;
+    job.description = known?.get(id)?.description ?? (daysAgo(job.postedAt) <= READ_DAYS ? await personioDescription(job.applyUrl) : []);
+  });
+  return jobs;
+}
+
+// Recruitee ----------------------------------------------------------------------------------
+
+async function readRecruitee(token: string, base: Base): Promise<BoardJob[]> {
+  const data = (await getJson(`https://${encodeURIComponent(token)}.recruitee.com/api/offers/`)) as { offers?: any[] };
+  return (data.offers ?? []).flatMap((offer): BoardJob[] => {
+    // "2026-12-15 10:26:39 UTC"
+    const postedAt = postedDate(String(offer.published_at ?? offer.created_at ?? "").replace(" UTC", "Z").replace(" ", "T"));
+    const applyUrl = httpsOnly(offer.careers_url);
+    const title = decodeEntities(String(offer.title ?? "")).trim();
+    if (offer.status !== "published" || !postedAt || !applyUrl || !title) return [];
+    const label: Workplace = offer.remote ? "remote" : offer.hybrid ? "hybrid" : "onsite";
+    const where = (offer.locations ?? []).map((l: any) => place(l.city, l.state, l.country)).join("; ") || offer.location || "";
+    const pay = offer.salary ?? {};
+    return [{
+      ...base, company: offer.company_name || base.company, id: `recruitee-${encodeURIComponent(token)}-${offer.id}`, title,
+      ...workplaceOf(label, where), category: guessCategory(title, `${offer.department ?? ""} ${offer.category_code ?? ""}`),
+      type: offer.employment_type_code ?? null, hiresIn: clip(where || "On-site"), applyUrl,
+      salary: salary(Number(pay.min) || null, Number(pay.max) || null, pay.currency, ({ year: "year", month: "month", hour: "hour" } as const)[pay.period as "year"]),
+      postedAt, teamZone: null, coreHours: null,
+      description: htmlToLines([offer.description, offer.requirements].filter(Boolean).join("\n")),
+    }];
+  });
+}
+
+// Breezy HR ----------------------------------------------------------------------------------
+
+async function readBreezy(token: string, base: Base, known?: KnownJobs): Promise<BoardJob[]> {
+  const data = (await getJson(`https://${encodeURIComponent(token)}.breezy.hr/json`)) as any[];
+  if (!Array.isArray(data)) throw new Error(`200 Not a job board: ${token}.breezy.hr`);
+  const jobs: BoardJob[] = [];
+  await each(data, 3, async (post) => {
+    const postedAt = postedDate(post.published_date);
+    const applyUrl = httpsOnly(post.url);
+    const title = decodeEntities(String(post.name ?? "")).trim();
+    if (!postedAt || !applyUrl || !title || daysAgo(postedAt) > READ_DAYS) return;
+    const loc = post.location ?? {};
+    const where = loc.name ? place(loc.name, loc.country?.name) : "";
+    const label: Workplace | null = loc.is_remote ? "remote" : null;
+    const id = String(post.id);
+    // Breezy's list has no description: the job's page carries it for search engines.
+    const saved = known?.get(id);
+    let description = saved?.description;
+    if (!description) {
+      const ld = jobPostingLd(await getText(applyUrl).catch(() => ""));
+      description = htmlToLines(String(ld?.description ?? ""));
+    }
+    jobs.push({
+      ...base, company: post.company?.name || base.company, id: `breezy-${encodeURIComponent(token)}-${id}`, title,
+      ...(String(post.company?.logo_url ?? "").startsWith("https://") && { companyLogo: post.company.logo_url }),
+      ...workplaceOf(label, where), category: guessCategory(title, String(post.department ?? "")), type: post.type?.name ?? null,
+      hiresIn: clip(where || "On-site"), applyUrl, salary: parsePay(post.salary), postedAt, teamZone: null, coreHours: null, description,
+    });
+  });
+  return jobs;
+}
+
+// Rippling -----------------------------------------------------------------------------------
+
+/** Rippling's public board API: the list has no dates, so each new job's details are asked for once. */
+async function readRippling(token: string, base: Base, known?: KnownJobs): Promise<BoardJob[]> {
+  const api = `https://api.rippling.com/platform/api/ats/v1/board/${encodeURIComponent(token)}/jobs`;
+  const list = (await getJson(api)) as any[];
+  if (!Array.isArray(list)) throw new Error(`200 Not a job board: ats.rippling.com/${token}`);
+  const jobs: BoardJob[] = [];
+  await each(list, 3, async (post) => {
+    const id = String(post.uuid ?? "");
+    const title = decodeEntities(String(post.name ?? "")).trim();
+    const applyUrl = httpsOnly(post.url);
+    if (!id || !title || !applyUrl) return;
+    const saved = known?.get(id);
+    let detail: any = null;
+    if (!saved) detail = await getJson(`${api}/${encodeURIComponent(id)}`).catch(() => null);
+    const postedAt = saved?.postedAt ?? postedDate(detail?.createdOn);
+    if (!postedAt || daysAgo(postedAt) > READ_DAYS) return;
+    const where = saved?.hiresIn ?? (detail?.workLocations ?? [post.workLocation?.label]).filter(Boolean).join("; ");
+    const description = saved?.description ?? htmlToLines([detail?.description?.company, detail?.description?.role].filter(Boolean).join("\n"));
+    const pay = detail?.payRangeDetails?.[0];
+    jobs.push({
+      ...base, company: detail?.companyName || base.company, id: `rippling-${encodeURIComponent(token)}-${id}`, title,
+      ...workplaceOf(null, where), category: guessCategory(title, String(post.department?.label ?? "")),
+      type: detail?.employmentType?.id ?? null, hiresIn: clip(where || "On-site"), applyUrl,
+      salary: saved?.salary ?? (pay ? salary(Number(pay.rangeStart) || null, Number(pay.rangeEnd) || null, pay.currency, pay.frequency === "HOURLY" ? "hour" : "year") : null),
+      postedAt, teamZone: null, coreHours: null, description,
+    });
+  });
+  return jobs;
+}
+
+// Gem ----------------------------------------------------------------------------------------
+
+/** Gem's public job board API: one list with descriptions, dates and remote or hybrid. */
+async function readGem(token: string, base: Base): Promise<BoardJob[]> {
+  const list = (await getJson(`https://api.gem.com/job_board/v0/${encodeURIComponent(token)}/job_posts/`)) as any[];
+  if (!Array.isArray(list)) throw new Error(`200 Not a job board: jobs.gem.com/${token}`);
+  return list.flatMap((post): BoardJob[] => {
+    const postedAt = postedDate(post.first_published_at ?? post.created_at);
+    const applyUrl = httpsOnly(post.absolute_url);
+    const title = decodeEntities(String(post.title ?? "")).trim();
+    if (!postedAt || !applyUrl || !title) return [];
+    const where = [post.location?.name, ...(post.offices ?? []).map((o: any) => o.location?.name)].filter(Boolean)
+      .filter((v: string, i: number, all: string[]) => all.indexOf(v) === i).join("; ");
+    const label: Workplace | null = post.location_type === "remote" ? "remote" : post.location_type === "hybrid" ? "hybrid"
+      : post.location_type === "in_office" || post.location_type === "onsite" ? "onsite" : null;
+    return [{
+      ...base, id: `gem-${encodeURIComponent(token)}-${post.id}`, title,
+      ...workplaceOf(label, where), category: guessCategory(title, (post.departments ?? []).map((d: any) => d.name).join(" ")),
+      type: post.employment_type ?? null, hiresIn: clip(where || "On-site"), applyUrl, salary: null,
+      postedAt, teamZone: null, coreHours: null, description: htmlToLines(String(post.content ?? "")),
+    }];
+  });
+}
+
+// Teamtailor ---------------------------------------------------------------------------------
+
+const TEAMTAILOR_PLACE: Record<string, Workplace> = { fully: "remote", hybrid: "hybrid", temporary: "hybrid", onsite: "onsite" };
+
+/** A company's Teamtailor RSS feed: its name and every job, with descriptions. Exported for tests. */
+export function teamtailorFeed(xml: string, token: string, base: Base) {
+  const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((m) => m[1]);
+  const company = xmlText(xml.split("<item>")[0], "title") || base.company;
+  const jobs = items.flatMap((item): BoardJob[] => {
+    const title = xmlText(item, "title");
+    const applyUrl = httpsOnly(xmlText(item, "link"));
+    const postedAt = postedDate(xmlText(item, "pubDate"));
+    const id = applyUrl?.match(/\/jobs\/(\d+)/)?.[1] ?? xmlText(item, "guid");
+    if (!title || !applyUrl || !postedAt || !id) return [];
+    const where = [...item.matchAll(/<tt:location>([\s\S]*?)<\/tt:location>/g)]
+      .map(([, l]) => place(xmlText(l, "tt:city") || xmlText(l, "tt:name"), xmlText(l, "tt:country"))).filter(Boolean).join("; ");
+    const { remote, workplace } = workplaceOf(TEAMTAILOR_PLACE[xmlText(item, "remoteStatus")] ?? null, where);
+    return [{
+      ...base, company, id: `teamtailor-${encodeURIComponent(token)}-${id}`, title, remote, workplace,
+      category: guessCategory(title, `${xmlText(item, "tt:role")} ${xmlText(item, "tt:department")}`), type: null,
+      hiresIn: clip((remote ? (where ? `Remote, ${where}` : "Remote") : where) || "On-site"), applyUrl,
+      salary: null, postedAt, teamZone: null, coreHours: null, description: htmlToLines(xmlText(item, "description")),
+    }];
+  });
+  return { items: items.length, jobs };
+}
+
+async function readTeamtailor(token: string, base: Base): Promise<BoardJob[]> {
+  const jobs = new Map<string, BoardJob>();
+  for (let offset = 0; offset < 1000; offset += 100) {
+    const xml = await getText(`https://${token}.teamtailor.com/jobs.rss?per_page=100&offset=${offset}`);
+    if (!xml.includes("<rss")) throw new Error(`200 Not a job board: ${token}.teamtailor.com`);
+    const page = teamtailorFeed(xml, token, base);
+    for (const job of page.jobs) jobs.set(job.id, job);
+    if (page.items < 100) break;
+  }
+  return [...jobs.values()];
+}
+
+// Pinpoint -----------------------------------------------------------------------------------
+
+const PINPOINT_PLACE: Record<string, Workplace> = { remote: "remote", hybrid: "hybrid", onsite: "onsite" };
+const PINPOINT_PERIODS = { year: "year", month: "month", hour: "hour" } as const;
+
+/** Pinpoint's public list has everything but the date, which each new job's page gives to search engines. */
+async function readPinpoint(token: string, base: Base, known?: KnownJobs): Promise<BoardJob[]> {
+  const data = ((await getJson(`https://${encodeURIComponent(token)}.pinpointhq.com/postings.json`)) as { data?: any[] }).data;
+  if (!Array.isArray(data)) throw new Error(`200 Not a job board: ${token}.pinpointhq.com`);
+  const jobs: BoardJob[] = [];
+  await each(dueNow(data, (post) => known?.has(String(post.id)) ?? false), 2, async (post) => {
+    const id = String(post.id);
+    const title = decodeEntities(String(post.title ?? "")).trim();
+    const applyUrl = httpsOnly(post.url);
+    if (!title || !applyUrl) return;
+    const saved = known?.get(id);
+    const ld = saved ? null : jobPostingLd(await getText(applyUrl).catch(() => ""));
+    const postedAt = saved?.postedAt ?? postedDate(ld?.datePosted);
+    if (!postedAt) return;
+    const loc = post.location ?? {};
+    const { remote, workplace } = workplaceOf(PINPOINT_PLACE[post.workplace_type] ?? null, String(loc.name ?? ""));
+    const where = place(loc.city || loc.name, loc.province);
+    const sections = [["", post.description], [post.key_responsibilities_header, post.key_responsibilities],
+      [post.skills_knowledge_expertise_header, post.skills_knowledge_expertise], [post.benefits_header, post.benefits]];
+    jobs.push({
+      ...base, company: ld?.hiringOrganization?.name || base.company, id: `pinpoint-${encodeURIComponent(token)}-${id}`, title, remote, workplace,
+      category: guessCategory(title, String(post.job?.department?.name ?? "")), type: post.employment_type_text ?? null,
+      hiresIn: clip((remote && !/remote/i.test(where) ? (where ? `Remote, ${where}` : "Remote") : where) || "On-site"), applyUrl,
+      salary: post.compensation_visible
+        ? salary(Number(post.compensation_minimum) || null, Number(post.compensation_maximum) || null, post.compensation_currency, PINPOINT_PERIODS[post.compensation_frequency as "year"])
+        : null,
+      postedAt, teamZone: null, coreHours: null,
+      description: htmlToLines(sections.filter(([, html]) => html).map(([header, html]) => `${header ? `<h3>${header}</h3>` : ""}${html}`).join("\n")),
+    });
+  });
+  return jobs;
+}
+
+// Oracle Recruiting --------------------------------------------------------------------------
+
+/** An Oracle careers site's token: "host/site", as in https://host.oraclecloud.com/hcmUI/CandidateExperience/en/sites/site. */
+export function oracleParts(token: string) {
+  const [name, site] = token.split("/");
+  const host = `https://${name}.oraclecloud.com`;
+  return { api: `${host}/hcmRestApi/resources/latest`, page: `${host}/hcmUI/CandidateExperience/en/sites/${site}`, site };
+}
+
+/** Oracle's own code ("ORA_REMOTE") or the company's words for where a job is done. */
+const oraclePlace = (post: any): Workplace | null => {
+  const label = `${post.WorkplaceTypeCode ?? ""} ${post.WorkplaceType ?? ""}`;
+  return /hybrid/i.test(label) ? "hybrid" : /remote/i.test(label) ? "remote" : /on_?-?\s?site/i.test(label) ? "onsite" : null;
+};
+
+/** One page of an Oracle site's jobs, newest first. */
+export async function oraclePage(token: string, limit: number, offset = 0, location?: string) {
+  const { api, site } = oracleParts(token);
+  const finder = `findReqs;siteNumber=${encodeURIComponent(site)},limit=${limit},offset=${offset},sortBy=POSTING_DATES_DESC${location ? `,selectedLocationsFacet=${location}` : ""}`;
+  const data = (await getJson(`${api}/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations&finder=${finder}`)) as { items?: any[] };
+  return { total: Number(data.items?.[0]?.TotalJobsCount ?? 0), posts: (data.items?.[0]?.requisitionList ?? []) as any[] };
+}
+
+/** Oracle's id for India in a site's location filter; null when the site has no jobs there. */
+async function oracleIndia(token: string) {
+  const { api, site } = oracleParts(token);
+  const finder = `findReqs;siteNumber=${encodeURIComponent(site)},facetsList=LOCATIONS,limit=1`;
+  const data = (await getJson(`${api}/recruitingCEJobRequisitions?onlyData=true&expand=locationsFacet&finder=${finder}`)) as { items?: any[] };
+  const india = (data.items?.[0]?.locationsFacet ?? []).find((l: any) => l.Name === "India");
+  return india ? String(india.Id) : null;
+}
+
+async function readOracle(token: string, base: Base, known?: KnownJobs, only?: "IN"): Promise<BoardJob[]> {
+  const { api, page, site } = oracleParts(token);
+  const location = only ? await oracleIndia(token) : undefined;
+  if (location === null) return [];
+  // Newest first: stop at the first job older than READ_DAYS. At most 1,000 jobs.
+  const listed: any[] = [];
+  for (let offset = 0; offset < 1000; offset += 200) {
+    const { posts } = await oraclePage(token, 200, offset, location);
+    const fresh = posts.filter((p) => { const at = postedDate(p.PostedDate); return at && daysAgo(at) <= READ_DAYS; });
+    listed.push(...fresh);
+    if (posts.length < 200 || fresh.length < posts.length) break;
+  }
+
+  const jobs: BoardJob[] = [];
+  await each(dueNow(listed, (post) => known?.has(String(post.Id)) ?? false), 2, async (post) => {
+    const id = String(post.Id ?? "");
+    const title = decodeEntities(String(post.Title ?? "")).trim();
+    if (!id || !title) return;
+    const where = [post.PrimaryLocation, ...(post.secondaryLocations ?? []).map((l: any) => l.Name)].filter(Boolean).join("; ");
+    const common = {
+      ...base, id: `oracle-${encodeURIComponent(token)}-${id}`, title, ...workplaceOf(oraclePlace(post), `${where} ${title}`),
+      type: post.JobSchedule ?? null, applyUrl: `${page}/job/${encodeURIComponent(id)}`, teamZone: null, coreHours: null,
+    };
+    const saved = known?.get(id);
+    if (saved) {
+      jobs.push({ ...common, category: guessCategory(title, String(post.JobFunction ?? "")), ...saved });
+      return;
+    }
+    const finder = `ById;Id=%22${encodeURIComponent(id)}%22,siteNumber=${encodeURIComponent(site)}`;
+    const detail = (await getJson(`${api}/recruitingCEJobRequisitionDetails?expand=all&onlyData=true&finder=${finder}`)
+      .then((d) => (d as { items?: any[] }).items?.[0]).catch(() => null));
+    // Read next time rather than shown without a description.
+    if (!detail) return;
+    const postedAt = postedDate(detail.ExternalPostedStartDate ?? post.PostedDate);
+    if (!postedAt) return;
+    jobs.push({
+      ...common, category: guessCategory(title, `${detail.JobFunction ?? ""} ${detail.Category ?? ""}`),
+      hiresIn: clip((common.remote && !/remote/i.test(where) ? (where ? `Remote, ${where}` : "Remote") : where) || "On-site"), salary: null, postedAt,
+      description: htmlToLines([detail.ExternalDescriptionStr, detail.ExternalResponsibilitiesStr, detail.ExternalQualificationsStr].filter(Boolean).join("\n")),
+    });
+  });
+  return jobs;
+}
+
+/** The company's name from its Oracle careers page; null when the page only says something like "Careers". */
+export async function oracleName(token: string) {
+  const html = await getText(oracleParts(token).page).catch(() => "");
+  for (const property of ["og:site_name", "og:title"]) {
+    const value = html.match(new RegExp(`<meta[^>]+property="${property}"[^>]+content="([^"]+)"`, "i"))?.[1];
+    const name = oracleCompany(value ? decodeEntities(value) : "");
+    if (name) return name;
+  }
+  return null;
+}
+/** "Oracle Careers" → "Oracle"; "JPMC Candidate Experience page" → "JPMC"; "Candidate Experience site" → null. Exported for tests. */
+export function oracleCompany(title: string) {
+  const name = title.replace(/\s*candidate experience( (site|page))?/i, "").replace(/^\s*(careers|jobs)\s+(at|@|with)\s+/i, "").replace(/[\s|–-]+(external\s+)?(careers?|jobs|career (site|page|portal)|job (search|site))\s*$/i, "").trim();
+  return !name || /^(external|internal|careers?|jobs?|home|career (site|page|portal)|job (search|site|openings)|current openings|welcome)( site| careers)?$/i.test(name) ? null : name;
+}
+
+// Keka ---------------------------------------------------------------------------------------
+
+const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+const KEKA_PERIODS: Record<number, "month" | "year"> = { 3: "month", 4: "year" };
+
+/** Keka, used by Indian companies: the careers page names the company's id, which its public job list needs. */
+async function readKeka(token: string, base: Base): Promise<BoardJob[]> {
+  const host = `https://${encodeURIComponent(token)}.keka.com`;
+  const id = (await getText(`${host}/careers/`)).match(GUID)?.[0];
+  if (!id) throw new Error(`200 Not a job board: ${host}/careers/`);
+  const list = (await getJson(`${host}/careers/api/embedjobs/default/active/${id}`)) as any[];
+  if (!Array.isArray(list)) throw new Error(`200 Not a job board: ${host}/careers/`);
+  return kekaJobs(list, token, base);
+}
+/** Exported for tests. */
+export function kekaJobs(list: any[], token: string, base: Base) {
+  return list.flatMap((post): BoardJob[] => {
+    const title = decodeEntities(String(post.title ?? "")).trim();
+    const postedAt = postedDate(post.publishedOn);
+    if (!post.id || !title || !postedAt) return [];
+    // Companies often leave the country out; one whose pay is in rupees is in India.
+    const country = post.salaryRange?.currency === "INR" ? "India" : "";
+    const where = (post.jobLocations ?? []).map((l: any) => place(l.city || l.name, l.countryName || country)).join("; ");
+    const { remote, workplace } = workplaceOf(null, `${(post.jobLocations ?? []).map((l: any) => l.name).join(" ")} ${title}`);
+    const pay = post.salaryRange ?? {};
+    return [{
+      ...base, id: `keka-${encodeURIComponent(token)}-${post.id}`, title, remote, workplace,
+      category: guessCategory(title, String(post.departmentName ?? "")), type: null,
+      hiresIn: clip((remote && !/remote/i.test(where) ? (where ? `Remote, ${where}` : "Remote") : where) || country || "On-site"),
+      applyUrl: `https://${encodeURIComponent(token)}.keka.com/careers/jobdetails/${post.id}`,
+      salary: salary(Number(pay.minimum) || null, Number(pay.maximum) || null, pay.currency, KEKA_PERIODS[pay.salaryPeriod]),
+      postedAt, teamZone: null, coreHours: null, description: htmlToLines(String(post.description ?? "")),
+    }];
+  });
+}
+
+// Zoho Recruit -------------------------------------------------------------------------------
+
+/** A Zoho board's token is "acme.in": the company and Zoho's data centre, as in acme.zohorecruit.in. */
+export function zohoHost(token: string) {
+  const [name, region] = token.split(".");
+  return `https://${encodeURIComponent(name)}.zohorecruit.${region}`;
+}
+/** Zoho's careers page carries its whole job list in a hidden field. Exported for tests. */
+export function zohoJobs(html: string, token: string, base: Base): BoardJob[] | null {
+  const field = [...html.matchAll(/<input\b[^>]*?\bvalue="([^"]*)"/g)].map((m) => m[1]).find((v) => /^\[\s*(\]|\{)/.test(v) && (v.length < 5 || v.includes("Posting_Title&#34;:")));
+  if (!field) return null;
+  return (JSON.parse(decodeEntities(field)) as any[]).flatMap((post): BoardJob[] => {
+    const title = String(post.Posting_Title ?? post.Job_Opening_Name ?? "").trim();
+    const postedAt = postedDate(post.Date_Opened);
+    if (!post.id || !title || !postedAt || post.Publish === false) return [];
+    const where = place(post.City, post.State, post.Country);
+    const { remote, workplace } = workplaceOf(post.Remote_Job ? "remote" : null, `${where} ${title}`);
+    return [{
+      ...base, id: `zoho-${encodeURIComponent(token)}-${post.id}`, title, remote, workplace,
+      category: guessCategory(title, String(post.Industry ?? "")), type: post.Job_Type ?? null,
+      hiresIn: clip((remote && !/remote/i.test(where) ? (where ? `Remote, ${where}` : "Remote") : where) || "On-site"),
+      applyUrl: `${zohoHost(token)}/jobs/Careers/${post.id}`, salary: null, postedAt, teamZone: null, coreHours: null,
+      description: htmlToLines(String(post.Job_Description ?? "").replace(/\r?\n/g, "<br>").replace(/\s*•\s*/g, "<br>• ")),
+    }];
+  });
+}
+async function readZoho(token: string, base: Base): Promise<BoardJob[]> {
+  const jobs = zohoJobs(await getText(`${zohoHost(token)}/jobs/Careers`), token, base);
+  if (!jobs) throw new Error(`200 Not a job board: ${zohoHost(token)}/jobs/Careers`);
+  return jobs;
+}
+
+export const MORE_READERS: Partial<Record<Ats, (token: string, base: Base, known?: KnownJobs, only?: "IN") => Promise<BoardJob[]>>> = {
+  keka: readKeka,
+  zoho: readZoho,
+  rippling: readRippling,
+  gem: readGem,
+  workday: readWorkday,
+  workable: readWorkable,
+  smartrecruiters: readSmartRecruiters,
+  personio: readPersonio,
+  recruitee: readRecruitee,
+  breezy: readBreezy,
+  teamtailor: readTeamtailor,
+  pinpoint: readPinpoint,
+  oracle: readOracle,
+};

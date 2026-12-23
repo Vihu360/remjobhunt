@@ -1,0 +1,14 @@
+﻿.form { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(0,1fr) auto; align-items: center; gap: 10px; max-width: 660px; padding: 7px 7px 7px 16px; color: var(--ink); background: #fff; border-radius: 8px; }
+.field label { display: block; font-size: 11px; font-weight: 650; color: #516057; }
+.field input, .select { padding: 0; border: 0; width: 100%; height: 28px; font-size: 15px; font-weight: 500; background: #fff; }
+.field + .field { padding-left: 12px; border-left: 1px solid var(--line); }
+.form .select { height: 28px; border: 0; padding: 0; border-radius: 2px; color: var(--ink); }
+.form input:focus-visible, .form .select:focus-visible { outline: none; box-shadow: none; }
+.form:focus-within { box-shadow: 0 0 0 3px rgb(196 244 155 / 0.7); }
+.form button[type="submit"], .form > button { min-height: 46px; padding: 0 15px; background: #d3efac; color: #183b28; border-radius: 5px; }
+.form > button:hover { background: #bfdc94; }
+@media (max-width: 540px) {
+  .form { grid-template-columns: minmax(0,1fr) auto; padding: 10px; gap: 8px; }
+  .field:has(input[type="search"]) { grid-column: 1 / -1; border-bottom: 1px solid var(--line); padding-bottom: 5px; }
+  .field + .field { padding-left: 0; border: 0; }
+}
