@@ -566,16 +566,22 @@ export interface CountryCount {
   eligible: number;
 }
 
-/** Every country with its job counts. Cached for ten minutes. */
+/**
+ * Every country with its job counts. Cached for ten minutes. The jobs are first grouped by where they hire, which
+ * leaves under a thousand places to match with countries: matching every job with every country took seven seconds.
+ */
 let countriesCache: { at: number; value: CountryCount[] } | null = null;
 export async function countriesWithJobs() {
   if (countriesCache && Date.now() - countriesCache.at < 600_000) return countriesCache.value;
   const value = await prisma.$queryRaw<CountryCount[]>`
+    WITH places AS MATERIALIZED (
+      SELECT j.countries, j.regions, count(*) AS n FROM jobs j WHERE ${SHOWN_SQL} GROUP BY j.countries, j.regions
+    )
     SELECT c.code, c.name, c.regions,
-           count(j.id) FILTER (WHERE c.code = ANY (j.countries))::int AS listed,
-           count(j.id)::int AS eligible
+           coalesce(sum(p.n) FILTER (WHERE c.code = ANY (p.countries)), 0)::int AS listed,
+           coalesce(sum(p.n), 0)::int AS eligible
     FROM countries c
-    LEFT JOIN jobs j ON ${SHOWN_SQL} AND (c.code = ANY (j.countries) OR j.regions && c.regions)
+    LEFT JOIN places p ON c.code = ANY (p.countries) OR p.regions && c.regions
     GROUP BY c.code ORDER BY c.name`;
   countriesCache = { at: Date.now(), value };
   return value;
