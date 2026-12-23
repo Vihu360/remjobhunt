@@ -1,0 +1,58 @@
+# The live backend: the API and its Postgres. The frontend is on Vercel.
+# Needs .env (POSTGRES_PASSWORD) and backend/.env (the API's settings). See "Deploying" in README.md.
+#   docker compose -f docker-compose.prod.yml up -d --build
+name: remjobhunt
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:17.12-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: remotejobs
+      # Letters and digits only: it goes into DATABASE_URL below as is.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: remotejobs
+    # Sized for a 4 GB server. No ports: only the API can reach the database.
+    command: postgres -c shared_buffers=512MB -c effective_cache_size=2GB -c maintenance_work_mem=256MB -c max_wal_size=1GB
+    shm_size: 512mb
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U remotejobs -d remotejobs"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: backend/.env
+    # These win over backend/.env.
+    environment:
+      PORT: "4000"
+      DATABASE_URL: postgres://remotejobs:${POSTGRES_PASSWORD}@db:5432/remotejobs
+    ports:
+      - "${API_PORT:-4000}:4000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    logging: *logging
+
+volumes:
+  pgdata:

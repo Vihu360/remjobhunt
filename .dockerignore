@@ -1,0 +1,11 @@
+**/node_modules
+**/.next
+**/.env*
+**/*.log
+.git
+backend/src/generated
+backend/test
+frontend/*
+!frontend/package.json
+we-work-remotely-scraper
+JobSpy

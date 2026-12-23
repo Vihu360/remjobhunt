@@ -172,6 +172,15 @@ The site lives at https://remjobhunt.com. Canonical tags, sitemaps, `robots.txt`
 - Searches, filters and later pages of `/jobs` and `/companies` are `noindex, follow`, and so are companies with no open roles.
 - Pages for each market (`/remote-jobs/singapore`, `/fr/emploi-teletravail` and others) are written in `frontend/src/lib/landing.ts`: add an entry for a new one, and the footer, sitemap and `llms.txt` list it. Their questions and answers are also given as `FAQPage` data.
 
+## Deploying
+
+The frontend goes on Vercel. The API and Postgres run on one server from `docker-compose.prod.yml`:
+
+- `.env` there needs `POSTGRES_PASSWORD` (letters and digits only). `backend/.env` needs the settings in `backend/.env.example`, with `SITE_URL=https://remjobhunt.com`; `PORT` and `DATABASE_URL` are set for it.
+- Start or update it: `git pull && docker compose -f docker-compose.prod.yml up -d --build`. Migrations are applied on start.
+- Only the API's port is published (4000, or `API_PORT`). Postgres is reachable only by the API.
+- On Vercel, set `API_URL` to the API's public address. It's read at build time too, so redeploy after changing it.
+
 ## Other files
 
 - `frontend/`: the site. Requests to `/api/*` are passed on to the API, at `API_URL` if set.
