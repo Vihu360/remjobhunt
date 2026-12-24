@@ -8,6 +8,8 @@ if (!process.env.DATABASE_URL) {
 
 export const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL, max: 10 }),
+  // Imports, discovery and the site share the connections. Prisma's own limits (2 seconds to get one, 5 to finish) fail work that only had to wait.
+  transactionOptions: { maxWait: 30_000, timeout: 30_000 },
 });
 
 /**

@@ -197,11 +197,13 @@ export async function importJobs(log: (line: string) => void = () => {}, { force
       plan.set(key(board), { board, origin: "ycombinator", listed: [], shown });
     }
 
-    // Workday allows few requests, so its boards have their own lane: the ones read longest ago first,
-    // for at most WORKDAY_MINUTES. The rest keep their jobs and go first next time.
-    const readAt = new Map((await prisma.board.findMany({ where: { ats: "workday" }, select: { token: true, lastCheckedAt: true } })).map((b) => [b.token, b.lastCheckedAt?.getTime() ?? 0]));
-    const workday = [...plan.values()].filter((p) => p.board.ats === "workday").sort((a, b) => (readAt.get(a.board.token) ?? 0) - (readAt.get(b.board.token) ?? 0));
-    const queue = [...plan.values()].filter((p) => p.board.ats !== "workday");
+    // The boards read longest ago go first, so an import cut off by a restart carries on where it stopped.
+    // Workday allows few requests, so its boards have their own lane, for at most WORKDAY_MINUTES: the
+    // rest keep their jobs and go first next time.
+    const readAt = new Map((await prisma.board.findMany({ select: { ats: true, token: true, lastCheckedAt: true } })).map((b) => [`${b.ats}:${b.token}`, b.lastCheckedAt?.getTime() ?? 0]));
+    const oldest = [...plan].sort(([a], [b]) => (readAt.get(a) ?? 0) - (readAt.get(b) ?? 0)).map(([, planned]) => planned);
+    const workday = oldest.filter((p) => p.board.ats === "workday");
+    const queue = oldest.filter((p) => p.board.ats !== "workday");
     let ok = 0;
     let failed = 0;
     let changed = 0;
@@ -218,9 +220,13 @@ export async function importJobs(log: (line: string) => void = () => {}, { force
           if (result.listed) await lookUpNewCompany(result.companyId, entry.board).catch(() => {});
         } catch (error) {
           const message = String((error as Error).message ?? error);
-          const result = await saveBoardFailure(entry.board, entry.origin, message);
-          closed += result.closed;
           failed++;
+          // Not even the failure could be saved: the other boards still get read.
+          const result = await saveBoardFailure(entry.board, entry.origin, message).catch((failure) => {
+            log(`  ${entry.board.name} (${entry.board.ats}): its failure couldn't be saved: ${String((failure as Error).message ?? failure)}`);
+            return { closed: 0 };
+          });
+          closed += result.closed;
           log(result.closed
             ? `  ${entry.board.name} (${entry.board.ats}) has failed for ${FAILING_HOURS} hours, closed its ${result.closed} jobs: ${message}`
             : `  ${entry.board.name} (${entry.board.ats}) failed, kept its earlier jobs: ${message}`);

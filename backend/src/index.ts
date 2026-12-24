@@ -193,16 +193,23 @@ app.use(onError);
 
 // Jobs: serve what's in the database, and refresh from the company boards in the background.
 let importing = false;
+let retry: NodeJS.Timeout | undefined;
 /** Another import is reading boards right now: one started by hand (`npm run import`), or by a server that restarted. */
 const importBusy = async () => (await prisma.board.count({ where: { lastCheckedAt: { gt: new Date(Date.now() - 2 * 60_000) } } })) > 0;
+/** Imports cut off by a restart (in dev, every save in src) never finish: record them as interrupted. Only when none is running. */
+const markInterrupted = () => prisma.importRun.updateMany({ where: { finishedAt: null }, data: { finishedAt: new Date(), error: "Interrupted: the server stopped before the import finished." } });
 async function refresh() {
   if (importing) return;
   if (await importBusy()) {
-    console.log("Import skipped: another import is reading boards.");
+    // After a restart this is only the last server's import, cut off moments ago: look again soon, not in an hour.
+    console.log("Import skipped: another import is reading boards. Trying again in 3 minutes.");
+    clearTimeout(retry);
+    retry = setTimeout(refresh, 3 * 60_000);
     return;
   }
   importing = true;
   try {
+    await markInterrupted();
     const result = await importJobs((line) => console.log(line));
     console.log(`Import done: ${result.jobsOpen} open jobs.`);
   } catch (error) {
@@ -213,11 +220,8 @@ async function refresh() {
 }
 
 await seedPlaces();
-// Imports cut off by a restart (in dev, every save in src) never finish: record them as interrupted.
 // One still running in another process keeps its row: it reads boards every few seconds.
-if (!(await importBusy())) {
-  await prisma.importRun.updateMany({ where: { finishedAt: null }, data: { finishedAt: new Date(), error: "Interrupted: the server stopped before the import finished." } });
-}
+if (!(await importBusy())) await markInterrupted();
 const lastRun = await prisma.importRun.findFirst({ where: { error: null, finishedAt: { not: null } }, orderBy: { finishedAt: "desc" } });
 const age = lastRun?.finishedAt ? Date.now() - lastRun.finishedAt.getTime() : Infinity;
 if (REFRESH_HOURS > 0) {

@@ -47,14 +47,29 @@ function fitPay(job: ImportedJob): ImportedJob {
   return fits ? job : { ...job, salary: null };
 }
 
+/** Boards saved at once: under half the database connections, so the site and discovery always find one free. */
+const SAVES_AT_ONCE = 4;
+let saving = 0;
+const waiting: (() => void)[] = [];
+/** Runs one save when it's its turn. The wait is out here, before a transaction starts, so it can't time out. */
+async function inTurn<T>(save: () => Promise<T>): Promise<T> {
+  if (saving < SAVES_AT_ONCE) saving++;
+  else await new Promise<void>((resolve) => waiting.push(resolve));
+  try {
+    return await save();
+  } finally {
+    // The next in line takes this place over; with nobody waiting it's free again.
+    const next = waiting.shift();
+    if (next) next();
+    else saving--;
+  }
+}
+
 /** A board read that worked: its jobs are saved and the ones it no longer lists are closed. */
 export async function saveBoardJobs(board: Board, origin: Origin, jobs: ImportedJob[]) {
   const prefix = `${board.ats}-${encodeURIComponent(board.token)}-`;
-  return prisma.$transaction(async (tx) => {
-    const row = await ensureBoard(tx, board, origin);
-    // A logo given with the jobs is the company's, unless it has one already.
-    const logo = jobs.find((job) => job.companyLogo)?.companyLogo;
-    if (logo) await tx.company.updateMany({ where: { id: row.companyId, logoUrl: null }, data: { logoUrl: logo, logoCheckedAt: new Date() } });
+  return inTurn(() => {
+    // Read from the texts before the transaction: on a large board this takes a while, and would hold a connection.
     const rows = [...new Map(jobs.map((job) => [job.id, fitPay(job)])).values()].map((job) => {
       const place = parseLocation(job.hiresIn);
       const workplace = job.workplace ?? "remote";
@@ -86,64 +101,70 @@ export async function saveBoardJobs(board: Board, origin: Origin, jobs: Imported
         posted_at: job.postedAt,
       };
     });
+    return prisma.$transaction(async (tx) => {
+      const row = await ensureBoard(tx, board, origin);
+      // A logo given with the jobs is the company's, unless it has one already.
+      const logo = jobs.find((job) => job.companyLogo)?.companyLogo;
+      if (logo) await tx.company.updateMany({ where: { id: row.companyId, logoUrl: null }, data: { logoUrl: logo, logoCheckedAt: new Date() } });
 
-    let changed = 0;
-    if (rows.length) {
-      // Y Combinator's job ids stay the same when a company's page there gets a new address, which makes
-      // it a new board: its jobs move along, as public_id can't be saved twice.
-      await tx.job.updateMany({
-        where: { publicId: { in: rows.map((r) => r.public_id) }, boardId: { not: row.id }, board: { ats: board.ats } },
-        data: { boardId: row.id },
+      let changed = 0;
+      if (rows.length) {
+        // Y Combinator's job ids stay the same when a company's page there gets a new address, which makes
+        // it a new board: its jobs move along, as public_id can't be saved twice.
+        await tx.job.updateMany({
+          where: { publicId: { in: rows.map((r) => r.public_id) }, boardId: { not: row.id }, board: { ats: board.ats } },
+          data: { boardId: row.id },
+        });
+        changed = await tx.$executeRaw`
+          INSERT INTO jobs (public_id, board_id, external_id, company_id, company_name, title, category,
+            employment_type, apply_url, description, workplace, location_text, anywhere, countries, regions,
+            salary_min, salary_max, salary_currency, salary_period, salary_usd_year_min, salary_usd_year_max,
+            pay_sort, posted_at, internship, experience_years)
+          SELECT r.public_id, ${row.id}, r.external_id, ${row.companyId}, ${board.name}, r.title, r.category::"Category",
+            r.employment_type, r.apply_url, r.description, r.workplace::"Workplace", r.location_text, r.anywhere,
+            array(SELECT jsonb_array_elements_text(r.countries)), array(SELECT jsonb_array_elements_text(r.regions)),
+            r.salary_min, r.salary_max, r.salary_currency, r.salary_period::"PayPeriod", r.usd_min, r.usd_max,
+            r.pay_sort, r.posted_at, r.internship, r.experience_years
+          FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS r(
+            public_id text, external_id text, title text, category text, employment_type text, apply_url text,
+            description text, workplace text, location_text text, anywhere boolean, countries jsonb, regions jsonb,
+            salary_min numeric, salary_max numeric, salary_currency text, salary_period text,
+            usd_min int, usd_max int, pay_sort int, posted_at timestamptz,
+            internship boolean, experience_years smallint)
+          ON CONFLICT (board_id, external_id) DO UPDATE SET
+            company_id = excluded.company_id, company_name = excluded.company_name, title = excluded.title,
+            category = excluded.category, employment_type = excluded.employment_type, apply_url = excluded.apply_url,
+            description = excluded.description, workplace = excluded.workplace, location_text = excluded.location_text,
+            anywhere = excluded.anywhere,
+            countries = excluded.countries, regions = excluded.regions, salary_min = excluded.salary_min,
+            salary_max = excluded.salary_max, salary_currency = excluded.salary_currency,
+            salary_period = excluded.salary_period, salary_usd_year_min = excluded.salary_usd_year_min,
+            salary_usd_year_max = excluded.salary_usd_year_max, pay_sort = excluded.pay_sort,
+            posted_at = excluded.posted_at, internship = excluded.internship,
+            experience_years = excluded.experience_years, last_seen_at = now(), closed_at = NULL
+          -- Unchanged jobs aren't rewritten, so hourly imports don't churn the table and its search index.
+          WHERE jobs.closed_at IS NOT NULL
+            OR (jobs.company_id, jobs.company_name, jobs.title, jobs.category, jobs.employment_type, jobs.apply_url,
+                jobs.description, jobs.workplace, jobs.location_text, jobs.anywhere, jobs.countries, jobs.regions, jobs.salary_min,
+                jobs.salary_max, jobs.salary_currency, jobs.salary_period, jobs.posted_at, jobs.internship, jobs.experience_years)
+               IS DISTINCT FROM
+               (excluded.company_id, excluded.company_name, excluded.title, excluded.category, excluded.employment_type,
+                excluded.apply_url, excluded.description, excluded.workplace, excluded.location_text, excluded.anywhere, excluded.countries,
+                excluded.regions, excluded.salary_min, excluded.salary_max, excluded.salary_currency,
+                excluded.salary_period, excluded.posted_at, excluded.internship, excluded.experience_years)`;
+      }
+
+      const closed = await tx.job.updateMany({
+        where: { boardId: row.id, closedAt: null, externalId: { notIn: rows.map((r) => r.external_id) } },
+        data: { closedAt: new Date() },
       });
-      changed = await tx.$executeRaw`
-        INSERT INTO jobs (public_id, board_id, external_id, company_id, company_name, title, category,
-          employment_type, apply_url, description, workplace, location_text, anywhere, countries, regions,
-          salary_min, salary_max, salary_currency, salary_period, salary_usd_year_min, salary_usd_year_max,
-          pay_sort, posted_at, internship, experience_years)
-        SELECT r.public_id, ${row.id}, r.external_id, ${row.companyId}, ${board.name}, r.title, r.category::"Category",
-          r.employment_type, r.apply_url, r.description, r.workplace::"Workplace", r.location_text, r.anywhere,
-          array(SELECT jsonb_array_elements_text(r.countries)), array(SELECT jsonb_array_elements_text(r.regions)),
-          r.salary_min, r.salary_max, r.salary_currency, r.salary_period::"PayPeriod", r.usd_min, r.usd_max,
-          r.pay_sort, r.posted_at, r.internship, r.experience_years
-        FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS r(
-          public_id text, external_id text, title text, category text, employment_type text, apply_url text,
-          description text, workplace text, location_text text, anywhere boolean, countries jsonb, regions jsonb,
-          salary_min numeric, salary_max numeric, salary_currency text, salary_period text,
-          usd_min int, usd_max int, pay_sort int, posted_at timestamptz,
-          internship boolean, experience_years smallint)
-        ON CONFLICT (board_id, external_id) DO UPDATE SET
-          company_id = excluded.company_id, company_name = excluded.company_name, title = excluded.title,
-          category = excluded.category, employment_type = excluded.employment_type, apply_url = excluded.apply_url,
-          description = excluded.description, workplace = excluded.workplace, location_text = excluded.location_text,
-          anywhere = excluded.anywhere,
-          countries = excluded.countries, regions = excluded.regions, salary_min = excluded.salary_min,
-          salary_max = excluded.salary_max, salary_currency = excluded.salary_currency,
-          salary_period = excluded.salary_period, salary_usd_year_min = excluded.salary_usd_year_min,
-          salary_usd_year_max = excluded.salary_usd_year_max, pay_sort = excluded.pay_sort,
-          posted_at = excluded.posted_at, internship = excluded.internship,
-          experience_years = excluded.experience_years, last_seen_at = now(), closed_at = NULL
-        -- Unchanged jobs aren't rewritten, so hourly imports don't churn the table and its search index.
-        WHERE jobs.closed_at IS NOT NULL
-          OR (jobs.company_id, jobs.company_name, jobs.title, jobs.category, jobs.employment_type, jobs.apply_url,
-              jobs.description, jobs.workplace, jobs.location_text, jobs.anywhere, jobs.countries, jobs.regions, jobs.salary_min,
-              jobs.salary_max, jobs.salary_currency, jobs.salary_period, jobs.posted_at, jobs.internship, jobs.experience_years)
-             IS DISTINCT FROM
-             (excluded.company_id, excluded.company_name, excluded.title, excluded.category, excluded.employment_type,
-              excluded.apply_url, excluded.description, excluded.workplace, excluded.location_text, excluded.anywhere, excluded.countries,
-              excluded.regions, excluded.salary_min, excluded.salary_max, excluded.salary_currency,
-              excluded.salary_period, excluded.posted_at, excluded.internship, excluded.experience_years)`;
-    }
-
-    const closed = await tx.job.updateMany({
-      where: { boardId: row.id, closedAt: null, externalId: { notIn: rows.map((r) => r.external_id) } },
-      data: { closedAt: new Date() },
-    });
-    await tx.board.update({
-      where: { id: row.id },
-      data: { active: true, lastCheckedAt: new Date(), lastOk: true, lastOkAt: new Date(), lastError: null, lastJobCount: rows.length },
-    });
-    return { listed: rows.length, changed, closed: closed.count, companyId: row.companyId };
-  }, { timeout: 60_000 });
+      await tx.board.update({
+        where: { id: row.id },
+        data: { active: true, lastCheckedAt: new Date(), lastOk: true, lastOkAt: new Date(), lastError: null, lastJobCount: rows.length },
+      });
+      return { listed: rows.length, changed, closed: closed.count, companyId: row.companyId };
+    }, { maxWait: 60_000, timeout: 60_000 });
+  });
 }
 
 /** How long a board may keep failing before its jobs are taken off the site. */
@@ -155,14 +176,14 @@ export const FAILING_HOURS = 48;
  * its jobs are closed. They open again if the board comes back.
  */
 export async function saveBoardFailure(board: Board, origin: Origin, error: string) {
-  return prisma.$transaction(async (tx) => {
+  return inTurn(() => prisma.$transaction(async (tx) => {
     const row = await ensureBoard(tx, board, origin);
     await tx.board.update({ where: { id: row.id }, data: { lastCheckedAt: new Date(), lastOk: false, lastError: error.slice(0, 500) } });
     const since = row.lastOkAt ?? row.createdAt;
     if (Date.now() - since.getTime() < FAILING_HOURS * 3_600_000) return { closed: 0 };
     const closed = await tx.job.updateMany({ where: { boardId: row.id, closedAt: null }, data: { closedAt: new Date() } });
     return { closed: closed.count };
-  });
+  }, { maxWait: 60_000 }));
 }
 
 /** Closes the jobs of boards no longer on our list or found for a Wellfound company. */
