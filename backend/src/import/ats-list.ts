@@ -17,7 +17,7 @@ import { LongWait } from "./http.ts";
 
 const LIST = "https://raw.githubusercontent.com/storesignalhq/ats-job-boards/HEAD/boards.csv";
 const SYSTEMS = new Set<string>(["greenhouse", "ashby", "lever", "workable", "smartrecruiters", "recruitee", "personio", "teamtailor", "bamboohr", "breezy", "pinpoint", "rippling"] satisfies Ats[]);
-/** Boards with more jobs than this are large employers or reposters: not read at all. */
+/** Boards with more jobs than this are large employers, marketplaces or reposters: left out, and not read when the list says so. */
 const MAX_OPEN = 300;
 /** A company with this many open jobs or fewer counts as small. */
 const SMALL = 30;
@@ -41,7 +41,7 @@ export function parseList(csv: string): ListedBoard[] {
   });
 }
 
-export type Verdict = "keep" | "quiet" | "reposts" | "not remote or a startup";
+export type Verdict = "keep" | "too large" | "quiet" | "reposts" | "not remote or a startup";
 
 const STARTUP_WORK = new Set<string>(["engineering", "data", "design", "product"]);
 
@@ -52,6 +52,8 @@ const STARTUP_WORK = new Set<string>(["engineering", "data", "design", "product"
  * employer look small. Exported for tests.
  */
 export function judge(jobs: Pick<BoardJob, "title" | "postedAt" | "workplace" | "category">[], open = 0, now = Date.now()): Verdict {
+  // The list's own count can be old.
+  if (Math.max(jobs.length, open) > MAX_OPEN) return "too large";
   const recent = jobs.filter((job) => now - Date.parse(job.postedAt) <= SHOW_DAYS * DAY);
   if (!recent.length) return "quiet";
   const titles = new Set(recent.map((job) => job.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()));
@@ -93,7 +95,7 @@ export async function discoverAtsList(
   due.sort((a, b) => Number(Boolean(known.get(key(b))?.wanted)) - Number(Boolean(known.get(key(a))?.wanted)) || Number(known.has(key(a))) - Number(known.has(key(b))));
   log(`  Board list: ${listed.length} boards, ${due.length} to check`);
 
-  const counts: Record<Verdict | "unreadable", number> = { keep: 0, quiet: 0, reposts: 0, "not remote or a startup": 0, unreadable: 0 };
+  const counts: Record<Verdict | "unreadable", number> = { keep: 0, "too large": 0, quiet: 0, reposts: 0, "not remote or a startup": 0, unreadable: 0 };
   let checked = 0;
   await Promise.all([...Map.groupBy(due, (b) => b.ats)].map(async ([ats, queue]) => {
     let refused = 0;

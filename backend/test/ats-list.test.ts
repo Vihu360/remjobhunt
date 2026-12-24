@@ -25,6 +25,7 @@ test("keeps remote companies and small startups", () => {
 
 test("leaves out quiet boards, reposters, local employers and large companies", () => {
   assert.equal(judge([]), "quiet");
+  assert.equal(judge(many(301, { workplace: "remote" }), 120), "too large", "more jobs than the list says");
   assert.equal(judge(many(3, { workplace: "remote", postedAt: "2020-01-01T00:00:00Z" })), "quiet");
   assert.equal(judge(Array.from({ length: 40 }, (_, i) => job(`Tutor ${i % 5}`, { workplace: "remote" }))), "reposts");
   assert.equal(judge([job("Cook"), job("Waiter")]), "not remote or a startup");
