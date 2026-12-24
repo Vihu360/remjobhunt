@@ -190,6 +190,8 @@ export interface JobFilters {
   q: string;
   /** One company's jobs only, by its slug. */
   company: string;
+  /** One city's jobs only: "GB-london". "GB-none" has the jobs that name the country but no city in it. */
+  city: string;
   category: CategoryId | "";
   /** ISO codes of the countries the person could work from; empty for any. */
   country: string[];
@@ -208,7 +210,7 @@ export interface JobFilters {
   page: number;
 }
 
-export const NO_FILTERS: JobFilters = { q: "", company: "", category: "", country: [], anywhere: false, posted: "", workplace: [], kind: "", experience: [], sort: "newest", page: 1 };
+export const NO_FILTERS: JobFilters = { q: "", company: "", city: "", category: "", country: [], anywhere: false, posted: "", workplace: [], kind: "", experience: [], sort: "newest", page: 1 };
 
 /** Reads filters from the URL, dropping anything the API would reject. */
 export function parseFilters(get: (key: string) => string | string[] | null | undefined): JobFilters {
@@ -220,6 +222,7 @@ export function parseFilters(get: (key: string) => string | string[] | null | un
   return {
     q: one("q").slice(0, 100),
     company: /^[a-z0-9-]{1,120}$/.test(one("company")) ? one("company") : "",
+    city: /^[A-Z]{2}-[a-z0-9-]{1,80}$/.test(one("city")) ? one("city") : "",
     category: CATEGORIES.find((c) => c.id === one("category"))?.id ?? "",
     country: [...new Set(one("country").toUpperCase().split(",").map((c) => c.trim()).filter((c) => /^[A-Z]{2}$/.test(c)))].slice(0, 50),
     anywhere: one("anywhere") === "1",
@@ -233,10 +236,11 @@ export function parseFilters(get: (key: string) => string | string[] | null | un
 }
 
 /** The URL query for a set of filters. Changing any filter starts again from the first page. */
-export function filtersToParams({ q, company, category, country, anywhere, posted, workplace, kind, experience, sort, page }: Partial<JobFilters>) {
+export function filtersToParams({ q, company, city, category, country, anywhere, posted, workplace, kind, experience, sort, page }: Partial<JobFilters>) {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
   if (company) params.set("company", company);
+  if (city) params.set("city", city);
   if (category) params.set("category", category);
   if (country?.length) params.set("country", country.join(","));
   if (anywhere) params.set("anywhere", "1");
@@ -255,10 +259,11 @@ export function filtersToHref(filters: Partial<JobFilters>) {
 }
 
 /** The API request for jobs: the start of the filters' page, or the rows after `cursor`. */
-export function jobsApiPath({ q, company, category, country, anywhere, posted, workplace, kind, experience, sort, page }: JobFilters, cursor?: string, limit = PAGE_SIZE) {
+export function jobsApiPath({ q, company, city, category, country, anywhere, posted, workplace, kind, experience, sort, page }: JobFilters, cursor?: string, limit = PAGE_SIZE) {
   const params = new URLSearchParams({ limit: String(limit), sort });
   if (q) params.set("q", q);
   if (company) params.set("company", company);
+  if (city) params.set("city", city);
   if (category) params.set("category", category);
   if (country?.length) params.set("country", country.join(","));
   if (anywhere) params.set("anywhere", "1");

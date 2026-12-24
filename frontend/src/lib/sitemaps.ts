@@ -18,6 +18,7 @@ export async function api<T>(path: string): Promise<T> {
 export const PAGES: { path: string; priority: number }[] = [
   { path: "/", priority: 1 },
   { path: "/jobs", priority: 0.9 },
+  { path: "/places", priority: 0.8 },
   { path: "/companies", priority: 0.7 },
   { path: "/remote-salaries", priority: 0.8 },
   { path: "/remote-work-report", priority: 0.8 },

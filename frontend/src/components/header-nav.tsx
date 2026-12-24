@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { ArrowRight, ArrowUpRight, Banknote, Bell, Bookmark, BriefcaseBusiness, Building2, ChevronDown, Clock3, Compass, Globe2, LayoutGrid, Menu, Search, Sparkles, UserRound } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Banknote, Bell, Bookmark, BriefcaseBusiness, Building2, ChevronDown, Clock3, Compass, Flag, Globe2, House, LayoutGrid, Map as MapIcon, MapPin, Menu, Search, Sparkles, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { companyHref, filtersToHref, jobsApiPath, NO_FILTERS, type JobResults } from "@/lib/jobs";
@@ -13,6 +13,14 @@ const shortcuts = [
   { label: "Jobs open worldwide", href: filtersToHref({ anywhere: true }), icon: Globe2 },
   { label: "Posted in the last 24 hours", href: filtersToHref({ posted: "24h" }), icon: Clock3 },
   { label: "World clocks", href: "/#world-clocks", icon: Compass },
+];
+
+/** Jobs by where they are. */
+const placeLinks = [
+  { label: "By country", href: "/places#countries", icon: Flag },
+  { label: "By city", href: "/places#cities", icon: MapPin },
+  { label: "By continent", href: "/places#continents", icon: MapIcon },
+  { label: "Remote, by country", href: "/places#remote", icon: House },
 ];
 
 function CompanySearch({ close }: { close: () => void }) {
@@ -60,7 +68,7 @@ function AccountLinks({ className }: { className?: string }) {
 }
 
 export function HeaderNav() {
-  const [open, setOpen] = useState<"companies" | "explore" | "mobile" | null>(null);
+  const [open, setOpen] = useState<"find" | "companies" | "explore" | "mobile" | null>(null);
   const close = () => setOpen(null);
   useEffect(() => {
     const query = matchMedia("(max-width: 1270px)");
@@ -69,10 +77,9 @@ export function HeaderNav() {
   }, []);
   return (
     <nav className={styles.nav} aria-label="Main">
-      <Link className={styles.desktopLink} href="/jobs"><BriefcaseBusiness size={17} aria-hidden /> Find jobs</Link>
-      {(["companies", "explore", "mobile"] as const).map((section) => {
-        const Icon = section === "mobile" ? Menu : section === "companies" ? Building2 : Compass;
-        const label = section === "mobile" ? "Menu" : section === "companies" ? "Companies" : "Explore";
+      {(["find", "companies", "explore", "mobile"] as const).map((section) => {
+        const Icon = section === "mobile" ? Menu : section === "find" ? BriefcaseBusiness : section === "companies" ? Building2 : Compass;
+        const label = section === "mobile" ? "Menu" : section === "find" ? "Find jobs" : section === "companies" ? "Companies" : "Explore";
         return (
           <Popover key={section} open={open === section} onOpenChange={(visible) => setOpen(visible ? section : null)}>
             <PopoverTrigger asChild>
@@ -81,12 +88,17 @@ export function HeaderNav() {
               </button>
             </PopoverTrigger>
             <PopoverContent className={styles.panel} align={section === "mobile" ? "end" : "start"} sideOffset={9} aria-label={label}>
-              {section === "mobile" && <Link href="/jobs" onClick={close}><BriefcaseBusiness size={17} aria-hidden />Find jobs</Link>}
+              {(section === "find" || section === "mobile") && (
+                <>
+                  <Link href="/jobs" onClick={close} className={styles.browseAll}><BriefcaseBusiness size={17} aria-hidden />All open jobs<ArrowRight size={16} aria-hidden /></Link>
+                  {placeLinks.map(({ label, href, icon: ItemIcon }) => <Link key={href} href={href} onClick={close}><ItemIcon size={17} aria-hidden />{label}</Link>)}
+                </>
+              )}
               {section === "mobile" && <Link href="/saved" onClick={close}><Bookmark size={17} aria-hidden />Saved jobs</Link>}
               {section === "mobile" && <AccountLinks />}
-              {section !== "explore" && <CompanySearch close={close} />}
+              {(section === "companies" || section === "mobile") && <CompanySearch close={close} />}
               {section === "mobile" && <p className={styles.groupLabel}>Explore</p>}
-              {section !== "companies" && shortcuts.map(({ label, href, icon: ItemIcon }) => (
+              {(section === "explore" || section === "mobile") && shortcuts.map(({ label, href, icon: ItemIcon }) => (
                 <Link key={href} href={href} onClick={close}><ItemIcon size={17} aria-hidden />{label}</Link>
               ))}
               {section === "mobile" && <Link href="/#alerts" onClick={close}><Bell size={17} aria-hidden />Job alerts</Link>}

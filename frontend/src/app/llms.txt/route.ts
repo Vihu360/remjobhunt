@@ -31,6 +31,7 @@ ${ROLE_LANDINGS.map((l) => `- [${l.h1}](${absolute(l.path)}): ${l.description}`)
 ## Main pages
 
 - [All open jobs](${absolute("/jobs")}): every job, with filters for country, type of work, experience, pay and how recently it was posted.
+- [Jobs by place](${absolute("/places")}): open jobs by continent, country and city, with the companies hiring in each.
 - [Companies](${absolute("/companies")}): every company tracked, with its open roles.
 - [About](${absolute("/about")}): what ${SITE_NAME} is, how jobs are listed, and what is free.
 

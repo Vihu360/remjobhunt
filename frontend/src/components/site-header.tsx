@@ -33,6 +33,7 @@ export function SiteFooter() {
       <p>© 2026 <SiteName /></p>
       <nav aria-label="Footer">
         <Link href="/jobs">Find jobs</Link>
+        <Link href="/places">Jobs by place</Link>
         <Link href="/companies">Companies</Link>
         <Link href="/remote-salaries">Salaries</Link>
         <Link href="/remote-work-report">Remote work report</Link>

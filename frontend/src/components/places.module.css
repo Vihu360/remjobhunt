@@ -1,0 +1,32 @@
+/* Jobs by continent, country and city. The page around them is info-page.module.css. */
+.find { display: flex; align-items: center; gap: 10px; max-width: 520px; margin-top: 28px; padding: 0 16px; border: 1px solid #8b9489; border-radius: 12px; background: #fff; }
+.find:focus-within { border-color: var(--field-focus); box-shadow: 0 0 0 1px var(--field-focus); }
+.find input { flex: 1; min-height: 50px; border: 0; background: transparent; font-size: 17px; }
+.find input:focus-visible { outline: none; box-shadow: none; }
+.find svg { flex: none; color: var(--ink-soft); }
+.none { margin-top: 28px; font-size: 17px; }
+
+.group { scroll-margin-top: calc(var(--header-height) + 16px); }
+.group h2 span { color: var(--ink-soft); font-size: .6em; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.links { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0 32px; margin-top: 18px; }
+.links li { border-bottom: 1px solid var(--line); }
+.links li[hidden], .group[hidden] { display: none; }
+.links a { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 46px; padding: 10px 4px; text-decoration: none; }
+.links a:hover { background: #eff4e8; }
+.links a:hover span { text-decoration: underline; text-underline-offset: 4px; }
+.links span { font-weight: 600; overflow-wrap: anywhere; }
+.links small { margin-left: 7px; color: var(--ink-soft); font-size: 14px; font-weight: 400; }
+.links b { flex: none; color: var(--ink-soft); font-weight: 500; font-variant-numeric: tabular-nums; }
+.more { margin-top: 16px; min-height: 44px; padding: 0 18px; border: 1px solid #a8b0a5; border-radius: 30px; background: transparent; font-size: 15px; font-weight: 600; }
+.more:hover { background: #e9eddf; }
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 24px; }
+
+.companies { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 20px; }
+.companies a { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; text-decoration: none; }
+.companies a:hover { border-color: #97a497; }
+.companies strong { display: block; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.companies small { color: var(--ink-soft); font-size: 14px; }
+.logo { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 10px; background: var(--wall); font: 700 18px/1 Georgia, serif; }
+.logo[data-logo="true"] { overflow: hidden; background: #fff; border: 1px solid var(--line); }
+.logo img { width: 100%; height: 100%; object-fit: contain; padding: 4px; }

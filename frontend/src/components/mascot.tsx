@@ -41,7 +41,7 @@ export function Mascot({ mood = "wave", className }: { mood?: Mood; className?: 
           <path className={styles.scarfTail} d="M134 152 150 150 157 178 149 175 143 181Z" fill="#e2512d" />
           <rect x="131" y="146" width="22" height="17" rx="7" fill="#ff835f" />
           <g className={styles.face}>
-            <g fill="#ff6c47" opacity=".5"><ellipse cx="68" cy="127" rx="8" ry="5" /><ellipse cx="136" cy="127" rx="8" ry="5" /></g>
+            {mood !== "search" && <g fill="#ff6c47" opacity=".5"><ellipse cx="68" cy="127" rx="8" ry="5" /><ellipse cx="136" cy="127" rx="8" ry="5" /></g>}
             {mood === "sleep" ? (
               <g stroke="#182e23" strokeWidth="4" strokeLinecap="round" fill="none">
                 <path d="M75 115q8 7 16 0" /><path d="M113 115q8 7 16 0" /><path d="M98 130q4 3 8 0" />
@@ -58,7 +58,7 @@ export function Mascot({ mood = "wave", className }: { mood?: Mood; className?: 
             )}
             {mood === "search" && (
               <>
-                <rect x="92" y="100" width="20" height="16" rx="3" fill="#30503c" /><rect x="97" y="94" width="10" height="9" rx="3" fill="#ff6c47" />
+                <rect x="92" y="100" width="20" height="16" rx="3" fill="#30503c" />
                 <path d="M66 94h26l4 18H58Z M112 94h26l8 18h-38Z" fill="#30503c" />
                 {[78, 126].map((x) => (
                   <g key={x}>

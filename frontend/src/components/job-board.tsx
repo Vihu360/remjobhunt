@@ -60,6 +60,14 @@ function KindList({ kinds, total, selected, onChange }: {
   );
 }
 
+/** "Jobs in New York, United States"; "Jobs in Germany that name no city". The name is read from the address: "US-new-york". */
+function cityFilterLabel(city: string) {
+  const country = countryNames.of(city.slice(0, 2)) ?? city.slice(0, 2);
+  const slug = city.slice(3);
+  if (slug === "none") return `Jobs in ${country} that name no city`;
+  return `Jobs in ${slug.replace(/(^|-)(\p{L})/gu, (_, dash: string, letter: string) => `${dash && " "}${letter.toUpperCase()}`)}, ${country}`;
+}
+
 /** Countries as checkboxes, ticked ones first, with a box to find one in the long list. */
 function CountryChecklist({ countries, selected, onChange }: {
   countries: Country[]; selected: string[]; onChange: (codes: string[]) => void;
@@ -147,8 +155,8 @@ export function JobBoard({ results, filters, countries, ads }: { results: JobRes
     if (!changed.current) return;
     const settled = setTimeout(() => {
       changed.current = false;
-      const { q, company, category, country, anywhere, posted, workplace, kind, experience, sort } = filters;
-      track("jobs_filtered", { query: q, company, category, country, anywhere, posted, workplace, kind, experience, sort, results: results.matching });
+      const { q, company, city, category, country, anywhere, posted, workplace, kind, experience, sort } = filters;
+      track("jobs_filtered", { query: q, company, city, category, country, anywhere, posted, workplace, kind, experience, sort, results: results.matching });
     }, 1500);
     return () => clearTimeout(settled);
   }, [filters, results.matching]);
@@ -169,7 +177,7 @@ export function JobBoard({ results, filters, countries, ads }: { results: JobRes
   const hasHours = results.jobs.some((job) => job.coreHours && job.teamZone);
   const zoneOptions = zone && !ZONES.some(([id]) => id === zone) ? [[zone, zoneName(zone)], ...ZONES] : ZONES;
   // How many filters are on, for the Filters button on small screens.
-  const activeCount = [filters.company, filters.category, filters.q, filters.country.length, filters.posted,
+  const activeCount = [filters.company, filters.city, filters.category, filters.q, filters.country.length, filters.posted,
     filters.workplace.length, filters.anywhere, filters.kind, filters.experience.length].filter(Boolean).length;
   return (
     <>
@@ -180,6 +188,15 @@ export function JobBoard({ results, filters, countries, ads }: { results: JobRes
           <Link href={filtersToHref({ ...filters, company: "", page: 1 })} scroll={false} aria-label="Show jobs at every company">
             <X size={16} aria-hidden /> All companies
           </Link>
+        </p>
+      )}
+      {filters.city && (
+        <p className={styles.companyFilter}>
+          <span>{cityFilterLabel(filters.city)}</span>
+          <Link href={filtersToHref({ ...filters, city: "", page: 1 })} scroll={false} aria-label="Show jobs in every city">
+            <X size={16} aria-hidden /> All cities
+          </Link>
+          <Link href="/places#cities">Pick another city</Link>
         </p>
       )}
       <ul className={styles.source} aria-label="About these jobs">
