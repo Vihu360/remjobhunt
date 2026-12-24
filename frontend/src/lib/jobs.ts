@@ -112,6 +112,11 @@ export function formatCity({ cities, countries }: Pick<ListedJob, "cities" | "co
 }
 
 export const jobHref = (id: string) => `/jobs/${encodeURIComponent(id)}`;
+/**
+ * The job id in a page's address. Ids can hold "%2F" or "%20" themselves, and Next gives the page the
+ * address part sometimes decoded, sometimes not: "%25" (a "%", encoded) is never in an id, so it tells which.
+ */
+export const jobIdFrom = (param: string) => (param.includes("%25") ? decodeURIComponent(param) : param);
 export const companyHref = (slug: string) => `/companies/${encodeURIComponent(slug)}`;
 export const categoryLabel = (id: CategoryId) => CATEGORIES.find((c) => c.id === id)!.label;
 

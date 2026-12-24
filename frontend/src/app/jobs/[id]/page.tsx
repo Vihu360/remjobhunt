@@ -14,7 +14,7 @@ import { SiteFooter, SiteHeader } from "@/components/site-header";
 import type { AdSpace } from "@/lib/ads";
 import { apiFetch, getJson } from "@/lib/api";
 import { CATEGORY_ICONS } from "@/lib/category-icons";
-import { ago, categoryLabel, companyHref, experienceRange, filtersToHref, formatExperience, formatPay, jobHref, WORKPLACES, type JobDetail } from "@/lib/jobs";
+import { ago, categoryLabel, companyHref, experienceRange, filtersToHref, formatExperience, formatPay, jobHref, jobIdFrom, WORKPLACES, type JobDetail } from "@/lib/jobs";
 import { OPEN_GRAPH, SITE_NAME } from "@/lib/site";
 import { breadcrumbLd, jobPostingLd } from "@/lib/structured-data";
 import { JsonLd } from "@/components/json-ld";
@@ -30,7 +30,7 @@ const getJob = cache(async (id: string): Promise<JobDetail | null> => {
 });
 
 export async function generateMetadata({ params }: PageProps<"/jobs/[id]">): Promise<Metadata> {
-  const job = await getJob(decodeURIComponent((await params).id)).catch(() => null);
+  const job = await getJob(jobIdFrom((await params).id)).catch(() => null);
   if (!job) return { title: `Job not found · ${SITE_NAME}`, robots: { index: false } };
   const title = `${job.title} at ${job.company} · ${SITE_NAME}`;
   const description = `${WORKPLACES[job.workplace]} ${categoryLabel(job.category).toLowerCase()} job at ${job.company}. Hires in ${job.hiresIn}.${job.salary ? ` Pays ${formatPay(job.salary)}.` : ""}`;
@@ -76,7 +76,7 @@ const posted = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric"
 
 async function Job({ params }: { params: PageProps<"/jobs/[id]">["params"] }) {
   const { id } = await params;
-  const [job, ads] = await Promise.all([getJob(decodeURIComponent(id)), getJson<AdSpace>("/api/ads")]);
+  const [job, ads] = await Promise.all([getJob(jobIdFrom(id)), getJson<AdSpace>("/api/ads")]);
   if (!job) notFound();
 
   const Icon = CATEGORY_ICONS[job.category];
