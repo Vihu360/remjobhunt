@@ -66,19 +66,3 @@ test("the same role is shown once, the fullest copy first", async () => {
   const x1 = await prisma.job.findFirst({ where: { board: { token: board.token }, externalId: "x1" } });
   assert.equal(x1!.duplicateOfId, null);
 });
-
-test("a copy that applies on the company's own site is shown before a hiring system's", async () => {
-  const copy = (id: string, applyUrl: string, extra: Partial<ImportedJob> = {}) => ({ ...job(id), title: "Staff Designer", applyUrl, ...extra });
-  const pay = { min: 1, max: 2, currency: "USD", period: "year" } as const;
-  const shownOf = async (jobs: ImportedJob[]) => {
-    await saveBoardJobs(board, "curated", jobs);
-    await markDuplicates();
-    return (await prisma.job.findMany({ where: { board: { token: board.token }, closedAt: null, duplicateOfId: null }, select: { externalId: true } })).map((j) => j.externalId);
-  };
-  const greenhouse = copy("g", "https://job-boards.greenhouse.io/acme/jobs/1", { salary: pay });
-  const ashby = copy("s", "https://jobs.ashbyhq.com/acme/1/application");
-  // The company's own page wins even when the others say more.
-  assert.deepEqual(await shownOf([greenhouse, ashby, copy("own", "https://acme.com/careers/1?gh_jid=1")]), ["own"]);
-  // Without one, the fullest hiring system copy is the fallback.
-  assert.deepEqual(await shownOf([greenhouse, ashby]), ["g"]);
-});

@@ -227,18 +227,9 @@ export async function closeDroppedBoards(keep: Board[]) {
 }
 
 /**
- * Apply links on a hiring system or job site (Postgres regex, any case). Any other link is on the
- * company's own site, such as acme.com/careers/123, and is preferred. Exported for tests.
- */
-export const HIRING_SYSTEM_LINK = "^https?://([^/?#]+[.])?(greenhouse[.]io|ashbyhq[.]com|lever[.]co|bamboohr[.]com|myworkdayjobs[.]com|myworkdaysite[.]com"
-  + "|workable[.]com|smartrecruiters[.]com|personio[.](de|com)|recruitee[.]com|breezy[.]hr|rippling[.]com|gem[.]com|teamtailor[.]com|pinpointhq[.]com"
-  + "|oraclecloud[.]com|keka[.]com|zohorecruit[.][a-z.]+|ycombinator[.]com)([:/?#]|$)";
-
-/**
  * Hides open jobs that are the same role: same company, title (ignoring case and punctuation),
- * city and workplace, whatever the pay. One that applies on the company's own site is shown first,
- * a hiring system's link being the fallback; then the fullest (with pay, then with a description,
- * then the newest); the others point to it. Recomputed after each import, across all
+ * city and workplace, whatever the pay. The fullest one is shown (with pay, then with a
+ * description, then the newest); the others point to it. Recomputed after each import, across all
  * boards, so it also catches a company's role on two systems. Returns how many open jobs are hidden.
  */
 export async function markDuplicates() {
@@ -251,7 +242,7 @@ export async function markDuplicates() {
             -- The city: the location's first part, without "Remote", "Hybrid" or "On-site".
             lower(btrim(split_part(regexp_replace(location_text, '\\m(remote|hybrid|on-?site)\\M[[:space:],:;()-]*', '', 'gi'), ',', 1))),
             workplace
-          ORDER BY (apply_url ~* ${HIRING_SYSTEM_LINK}::text), (salary_min IS NOT NULL) DESC, (description <> '') DESC, posted_at DESC, id
+          ORDER BY (salary_min IS NOT NULL) DESC, (description <> '') DESC, posted_at DESC, id
         ) AS keep
         FROM jobs WHERE closed_at IS NULL
       )
