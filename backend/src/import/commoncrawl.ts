@@ -1,6 +1,6 @@
 import { prisma } from "../db.ts";
 import { NOT_A_JOB, readBoard } from "./ats.ts";
-import { getJson } from "./http.ts";
+import { getJson, greenhouseJson } from "./http.ts";
 import { oracleName, oraclePage, workableJson, workdayJson, workdayName, zohoHost, workdayParts } from "./readers.ts";
 import type { Ats } from "./companies.ts";
 import { decodeEntities } from "./text.ts";
@@ -54,7 +54,7 @@ const SOURCES: Partial<Record<Ats, Source>> = {
       return match && !GREENHOUSE_OWN.has(match[1].toLowerCase()) ? match[1].toLowerCase() : null;
     },
     check: (token) => checkByReading("greenhouse", token, async () =>
-      String(((await getJson(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(token)}`)) as { name?: string }).name ?? "").trim() || null),
+      String(((await greenhouseJson(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(token)}`)) as { name?: string }).name ?? "").trim() || null),
   },
   lever: {
     // EU boards (jobs.eu.lever.co) have their own API host, not read yet.

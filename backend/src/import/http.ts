@@ -14,10 +14,45 @@ export class LongWait extends Error {
   }
 }
 
+/**
+ * Spaces out the requests to one system, whoever makes them: at most one starts every `gapMs`. After a
+ * refusal (429) none starts for `restMs`, then they go every `slowGapMs` for the next `slowMs`.
+ */
+export class Pace {
+  #limits: { gapMs: number; slowGapMs: number; restMs: number; slowMs: number };
+  #nextAt = 0;
+  #restingUntil = 0;
+  #slowUntil = 0;
+  constructor(limits: { gapMs: number; slowGapMs: number; restMs: number; slowMs: number }) {
+    this.#limits = limits;
+  }
+  /** Resolves when the caller may send its request. */
+  async turn() {
+    for (;;) {
+      const now = Date.now();
+      const at = Math.max(now, this.#nextAt, this.#restingUntil);
+      this.#nextAt = at + (at < this.#slowUntil ? this.#limits.slowGapMs : this.#limits.gapMs);
+      if (at > now) await new Promise((resolve) => setTimeout(resolve, at - now));
+      // Refused while this one waited: it waits for the rest to end too.
+      if (at >= this.#restingUntil) return;
+    }
+  }
+  refused(seconds = 0) {
+    this.#restingUntil = Date.now() + Math.max(this.#limits.restMs, seconds * 1000);
+    this.#slowUntil = this.#restingUntil + this.#limits.slowMs;
+    this.#nextAt = this.#restingUntil;
+  }
+}
+
+/** Greenhouse refused our server above some 260 boards a minute, so it's asked at most 240. */
+const GREENHOUSE = new Pace({ gapMs: 250, slowGapMs: 500, restMs: 15_000, slowMs: 5 * 60_000 });
+export const greenhouseJson = (url: string) => getJson(url, undefined, GREENHOUSE);
+
 /** GET (or POST `body` as JSON) and parse the answer, retrying server errors and 429s. A non-JSON answer means no board. */
-export async function getJson(url: string, body?: unknown): Promise<unknown> {
+export async function getJson(url: string, body?: unknown, pace?: Pace): Promise<unknown> {
   for (let attempt = 1; ; attempt++) {
     let wait = attempt * 2000;
+    await pace?.turn();
     try {
       const response = await fetch(url, {
         method: body === undefined ? "GET" : "POST",
@@ -35,7 +70,9 @@ export async function getJson(url: string, body?: unknown): Promise<unknown> {
       if (limited) {
         const seconds = Number(response.headers.get("retry-after")) || attempt * 10;
         if (seconds > 60) throw new LongWait(url, seconds);
-        wait = seconds * 1000;
+        // With a pace, everyone rests, and the next turn comes after it.
+        pace?.refused(Number(response.headers.get("retry-after")) || 0);
+        wait = pace ? 0 : seconds * 1000;
       }
       // Other 4xx means the board is gone or renamed: retrying won't help.
       if ((response.status < 500 && !limited) || attempt === 3) throw new Error(`${response.status} ${response.statusText} from ${url}`);

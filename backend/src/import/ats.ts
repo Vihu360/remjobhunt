@@ -1,6 +1,6 @@
 import type { Job, Workplace } from "../jobs.ts";
 import type { Board } from "./companies.ts";
-import { clip, getJson, httpsOnly, PERIODS, postedDate, salary, workplaceOf } from "./http.ts";
+import { clip, getJson, greenhouseJson, httpsOnly, PERIODS, postedDate, salary, workplaceOf } from "./http.ts";
 import { MORE_READERS } from "./readers.ts";
 import { decodeEntities, guessCategory, htmlToLines, REMOTE } from "./text.ts";
 import { parsePay } from "./wellfound.ts";
@@ -39,7 +39,7 @@ async function readAnyPost(board: Board, known?: KnownJobs): Promise<BoardJob[]>
   const token = encodeURIComponent(board.token);
 
   if (board.ats === "greenhouse") {
-    const data = (await getJson(`https://boards-api.greenhouse.io/v1/boards/${token}/jobs?content=true&pay_transparency=true`)) as { jobs: any[] };
+    const data = (await greenhouseJson(`https://boards-api.greenhouse.io/v1/boards/${token}/jobs?content=true&pay_transparency=true`)) as { jobs: any[] };
     return data.jobs.flatMap((job): BoardJob[] => {
       const where = String(job.location?.name ?? "");
       const applyUrl = httpsOnly(job.absolute_url);

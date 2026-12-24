@@ -1,7 +1,7 @@
 import { prisma } from "../db.ts";
 import type { Board } from "./companies.ts";
 import { politePage, Refused } from "./logos.ts";
-import { getJson, USER_AGENT } from "./http.ts";
+import { getJson, greenhouseJson, USER_AGENT } from "./http.ts";
 import { decodeEntities, htmlToLines } from "./text.ts";
 
 /**
@@ -73,7 +73,7 @@ async function fromBoard({ ats, token }: Pick<Board, "ats" | "token">): Promise<
   switch (ats) {
     case "greenhouse": {
       const [board, page] = await Promise.all([
-        getJson(`https://boards-api.greenhouse.io/v1/boards/${t}`).catch((error) => {
+        greenhouseJson(`https://boards-api.greenhouse.io/v1/boards/${t}`).catch((error) => {
           if (/^429 /.test(String((error as Error).message))) throw new Refused(String((error as Error).message));
           return {};
         }) as Promise<{ content?: string }>,
