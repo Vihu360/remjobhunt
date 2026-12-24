@@ -13,6 +13,8 @@ import {
   type Country, type Job, type Workplace, type JobFilters, type JobResults,
 } from "@/lib/jobs";
 import { setZone, useZone } from "@/lib/stored";
+import { track } from "@/lib/analytics";
+import { jobProps, tracked } from "@/lib/tracking";
 import type { AdSpace } from "@/lib/ads";
 import { AdSlots } from "./ad-slots";
 import { Mascot } from "./mascot";
@@ -139,10 +141,23 @@ export function JobBoard({ results, filters, countries, ads }: { results: JobRes
     }
   }, [filters.q]);
 
+  // One event once the choices settle, with what they found: not one for every letter typed.
+  const changed = useRef(false);
+  useEffect(() => {
+    if (!changed.current) return;
+    const settled = setTimeout(() => {
+      changed.current = false;
+      const { q, company, category, country, anywhere, posted, workplace, kind, experience, sort } = filters;
+      track("jobs_filtered", { query: q, company, category, country, anywhere, posted, workplace, kind, experience, sort, results: results.matching });
+    }, 1500);
+    return () => clearTimeout(settled);
+  }, [filters, results.matching]);
+
   function update(change: Partial<JobFilters> = {}) {
     clearTimeout(timer.current);
     const selected = { ...shown, q: search.current?.value.trim() ?? shown.q, ...change, page: 1 };
     lastSearch.current = selected.q;
+    changed.current = true;
     startNavigation(() => {
       setShown(selected);
       router.replace(filtersToHref(selected), { scroll: false });
@@ -309,7 +324,7 @@ export function JobList({ results, filters, navigating = false, preview = false 
         </div>
       ) : (
         <ul className={styles.grid} data-preview={preview} aria-busy={navigating}>
-          {jobs.map((job) => (
+          {jobs.map((job, i) => (
             <li key={job.id} className={styles.card} data-category={job.category}>
               <div className={styles.cardTop}>
                 <p><CompanyLogo name={job.company} src={job.companyLogo} className={styles.monogram} /><span className={styles.company}>{job.company}</span></p>
@@ -327,7 +342,7 @@ export function JobList({ results, filters, navigating = false, preview = false 
                   <Bookmark size={21} fill={saved.isSaved(job.id) ? "currentColor" : "none"} aria-hidden />
                 </button>
               </div>
-              <h3><Link href={jobHref(job.id)} title={job.title}>{job.title}</Link></h3>
+              <h3><Link href={jobHref(job.id)} title={job.title} {...tracked("job_opened", { ...jobProps(job), position: first + i + 1, from: "title" })}>{job.title}</Link></h3>
               <p className={job.salary ? styles.pay : styles.noPay}>{job.salary ? formatPay(job.salary) : "Pay not listed"}</p>
               {job.coreHours && job.teamZone && <DayRuler job={job} zone={zone} now={now} />}
               {/* Footer: where, when, and the way to apply, on one line. */}
@@ -338,7 +353,8 @@ export function JobList({ results, filters, navigating = false, preview = false 
                 </p>
                 {now && <p className={styles.posted}><Clock size={15} aria-hidden /><span className="visually-hidden">Posted </span>{ago(job.postedAt, now)}</p>}
                 {/* Opens the job's own page: the description first, with the way to apply there. */}
-                <Link className={styles.apply} href={jobHref(job.id)} aria-label={`Apply for ${job.title} at ${job.company}`}>
+                <Link className={styles.apply} href={jobHref(job.id)} aria-label={`Apply for ${job.title} at ${job.company}`}
+                  {...tracked("job_opened", { ...jobProps(job), position: first + i + 1, from: "apply" })}>
                   Apply <ArrowRight size={15} aria-hidden />
                 </Link>
               </div>

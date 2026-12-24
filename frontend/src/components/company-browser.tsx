@@ -3,6 +3,7 @@
 import { Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { track } from "@/lib/analytics";
 import { companiesHref, COMPANY_SORTS, type CompanyFilters, type CompanyResults, type CompanySort } from "@/lib/companies";
 import { FilterSelect } from "./filter-select";
 import styles from "./companies.module.css";
@@ -25,9 +26,23 @@ export function CompanyBrowser({ filters, results, children }: { filters: Compan
     if (search.current && document.activeElement !== search.current) search.current.value = filters.q;
   }, [filters.q]);
 
+  // One event once the choices settle, with what they found: not one for every letter typed.
+  const changed = useRef(false);
+  const { q, category, sort } = filters;
+  const { total } = results;
+  useEffect(() => {
+    if (!changed.current) return;
+    const settled = setTimeout(() => {
+      changed.current = false;
+      track("companies_filtered", { query: q, category, sort, results: total });
+    }, 1500);
+    return () => clearTimeout(settled);
+  }, [q, category, sort, total]);
+
   function update(change: Partial<CompanyFilters>) {
     clearTimeout(timer.current);
     const next = { ...shown, q: search.current?.value.trim() ?? shown.q, ...change, page: 1 };
+    changed.current = true;
     startTransition(() => {
       setShown(next);
       router.replace(companiesHref(next), { scroll: false });

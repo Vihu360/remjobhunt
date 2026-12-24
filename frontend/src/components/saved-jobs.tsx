@@ -38,8 +38,8 @@ export function SavedJobs() {
       <div className={styles.empty}>
         <h2><Lock size={24} aria-hidden /> Saving jobs comes with premium</h2>
         <p>Bookmark any job and find it here, on every device you use.</p>
-        {!me?.premium && <PremiumButton className="button">See the premium plans</PremiumButton>}
-        {!me?.account && <p className={styles.signIn}>Already have an account? <PremiumButton view="sign-in">Sign in</PremiumButton></p>}
+        {!me?.premium && <PremiumButton className="button" source="saved_page">See the premium plans</PremiumButton>}
+        {!me?.account && <p className={styles.signIn}>Already have an account? <PremiumButton view="sign-in" source="saved_page">Sign in</PremiumButton></p>}
       </div>
     );
   }
@@ -72,7 +72,7 @@ export function SavedJobs() {
   return (
     <>
       {!me?.premium && (
-        <p className={styles.note}><Lock size={16} aria-hidden /> Saving more jobs comes with premium. <PremiumButton>See the plans</PremiumButton></p>
+        <p className={styles.note}><Lock size={16} aria-hidden /> Saving more jobs comes with premium. <PremiumButton source="saved_page">See the plans</PremiumButton></p>
       )}
       {open.length > 0 && <JobList results={results} filters={NO_FILTERS} preview />}
       {gone.length > 0 && (

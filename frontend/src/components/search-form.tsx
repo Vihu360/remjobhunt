@@ -3,6 +3,7 @@
 import { Search } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { track } from "@/lib/analytics";
 import { CATEGORIES, filtersToHref, NO_FILTERS, parseFilters, type JobFilters } from "@/lib/jobs";
 import { FilterSelect } from "./filter-select";
 import styles from "./search-form.module.css";
@@ -27,6 +28,7 @@ export function SearchForm({ filters = NO_FILTERS }: { filters?: JobFilters }) {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         const typed = parseFilters((key) => String(data.get(key) ?? ""));
+        track("search_submitted", { query: typed.q, category });
         // A new search keeps the country, pay and sort already chosen, and starts from the first page.
         router.push(filtersToHref({ ...filters, q: typed.q, category, page: 1 }));
       }}

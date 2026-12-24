@@ -19,6 +19,7 @@ import { OPEN_GRAPH, SITE_NAME } from "@/lib/site";
 import { breadcrumbLd, jobPostingLd } from "@/lib/structured-data";
 import { JsonLd } from "@/components/json-ld";
 import { JobSkeleton } from "./job-skeleton";
+import { jobProps, tracked } from "@/lib/tracking";
 import styles from "./page.module.css";
 
 /** Null when the job is no longer listed; throws when the API can't be reached. */
@@ -139,11 +140,12 @@ async function Job({ params }: { params: PageProps<"/jobs/[id]">["params"] }) {
             </p>
           )}
           {job.applyUrl ? (
-            <a className={`button ${styles.applyButton}`} href={job.applyUrl} target="_blank" rel="noopener noreferrer">
+            <a className={`button ${styles.applyButton}`} href={job.applyUrl} target="_blank" rel="noopener noreferrer"
+              {...tracked("apply_clicked", { ...jobProps(job), hiring_system: job.source })}>
               Apply now <ExternalLink size={18} aria-hidden />
             </a>
           ) : (
-            <PremiumButton className={`button ${styles.applyButton}`}><Lock size={18} aria-hidden /> Unlock the apply link</PremiumButton>
+            <PremiumButton className={`button ${styles.applyButton}`} source="apply_link"><Lock size={18} aria-hidden /> Unlock the apply link</PremiumButton>
           )}
           <SaveButton id={job.id} className={`button ${styles.save}`} linkClass={styles.savedLink} />
           <HiringContacts job={job} unlockClass={styles.unlock} />
@@ -178,7 +180,7 @@ async function Job({ params }: { params: PageProps<"/jobs/[id]">["params"] }) {
             <ul className={styles.roleList}>
               {companyRoles.map((role) => (
                 <li key={role.id}>
-                  <Link href={jobHref(role.id)}><strong>{role.title}</strong><span>{role.hiresIn}</span></Link>
+                  <Link href={jobHref(role.id)} {...tracked("job_opened", { job_id: role.id, job_title: role.title, company: job.company, from: "same_company" })}><strong>{role.title}</strong><span>{role.hiresIn}</span></Link>
                 </li>
               ))}
             </ul>
@@ -201,7 +203,7 @@ async function Job({ params }: { params: PageProps<"/jobs/[id]">["params"] }) {
             <div className={styles.readOn}>
               <h3>There’s more to this role</h3>
               <p>Read the full description, with what you’d do and what {job.company} is looking for.</p>
-              <PremiumButton className="button"><Lock size={18} aria-hidden /> Unlock the full description</PremiumButton>
+              <PremiumButton className="button" source="full_description"><Lock size={18} aria-hidden /> Unlock the full description</PremiumButton>
             </div>
           </>
         ) : (
@@ -225,7 +227,7 @@ async function Job({ params }: { params: PageProps<"/jobs/[id]">["params"] }) {
               <li key={other.id} className={styles.similarCard} data-category={other.category}>
                 <CompanyLogo name={other.company} src={other.companyLogo} className={styles.similarMark} />
                 <div className={styles.similarRole}>
-                  <h3><Link href={jobHref(other.id)}>{other.title}</Link></h3>
+                  <h3><Link href={jobHref(other.id)} {...tracked("job_opened", { ...jobProps(other), from: "similar_jobs" })}>{other.title}</Link></h3>
                   <p className={styles.similarWhere}>
                     <strong>{other.company}</strong>
                     <span data-workplace={other.workplace}>{WORKPLACES[other.workplace]}</span> {other.hiresIn}

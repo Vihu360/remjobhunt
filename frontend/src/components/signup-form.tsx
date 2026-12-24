@@ -2,6 +2,7 @@
 
 import { Check } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { track } from "@/lib/analytics";
 import styles from "./signup-form.module.css";
 
 interface Props {
@@ -26,7 +27,10 @@ export function SignupForm({ kind, button, done }: Props) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ email, kind }),
       });
-      if (response.ok) return setState("done");
+      if (response.ok) {
+        track("email_signup_completed", { kind });
+        return setState("done");
+      }
       const body = await response.json().catch(() => null);
       setError(body?.error ?? "That didn’t go through. Try again in a moment.");
     } catch {

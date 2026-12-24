@@ -4,6 +4,7 @@ import { ArrowRight, Bookmark, Check, ExternalLink, FileText, Globe, LoaderCircl
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { adImage, type MyAd } from "@/lib/ads";
+import { track } from "@/lib/analytics";
 import { EditAd } from "./ad-form";
 import { request, type Me } from "./premium";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
@@ -62,6 +63,7 @@ export function PremiumModal({ view, setView, me, onChange }: {
 
   async function pay() {
     const { url } = await request<{ url: string }>("/api/checkout", { plan: plan!.id, returnTo: location.pathname + location.search });
+    track("checkout_started", { plan: plan!.id, price: plan!.price });
     location.assign(url);
     // Stay busy while the browser leaves for the checkout page.
     await new Promise((resolve) => setTimeout(resolve, 10_000));
@@ -80,6 +82,7 @@ export function PremiumModal({ view, setView, me, onChange }: {
     void run(async () => {
       const next = await request<Me>(`/api/account/${signingUp ? "sign-up" : "sign-in"}`, { email: form.get("email"), password: form.get("password") });
       onChange(next);
+      track(signingUp ? "signed_up" : "signed_in", { buying });
       // A new account goes on to pay for the plan just picked. Someone signing in sees what they have first.
       setView(buying ? "main" : "account");
       if (signingUp && buying) await pay();
@@ -89,7 +92,7 @@ export function PremiumModal({ view, setView, me, onChange }: {
   const post = (path: string, body: unknown) => run(async () => onChange(await request<Me>(path, body)));
   const signOut = me?.account && (
     <p className={styles.switch}>
-      Signed in as {me.account.email}. <button type="button" disabled={busy} onClick={() => post("/api/account/sign-out", {})}>Sign out</button>
+      Signed in as {me.account.email}. <button type="button" disabled={busy} onClick={() => { track("signed_out"); void post("/api/account/sign-out", {}); }}>Sign out</button>
     </p>
   );
   const title = at === "account" && editing ? "Edit your ad" : at ? TITLES[at] : "";
@@ -124,7 +127,7 @@ export function PremiumModal({ view, setView, me, onChange }: {
                 <legend className="visually-hidden">How long</legend>
                 {me.plans.map((p) => (
                   <label key={p.id} className={styles.plan}>
-                    <input type="radio" name="plan" value={p.id} checked={p.id === plan.id} onChange={() => setPicked(p.id)} />
+                    <input type="radio" name="plan" value={p.id} checked={p.id === plan.id} onChange={() => { track("plan_selected", { plan: p.id, price: p.price }); setPicked(p.id); }} />
                     <span className={styles.tick} aria-hidden="true"><Check size={14} strokeWidth={3} /></span>
                     <span className={styles.length}>{p.label}</span>
                     {p.recommended && <span className={styles.recommended}>Recommended</span>}
@@ -161,7 +164,11 @@ export function PremiumModal({ view, setView, me, onChange }: {
               {error && <p className={styles.error} role="alert">{error}</p>}
               {me.account && (me.premium || me.savedJobs.length > 0) && <Link href="/saved" className={`button ${me.premium ? styles.primary : styles.secondary}`} onClick={() => show(null)}><Bookmark size={18} aria-hidden /> Your saved jobs</Link>}
               {subscription && (
-                <button type="button" className={`button ${styles.secondary}`} disabled={busy} onClick={() => post("/api/account/renewal", { renew: !subscription.renews })}>
+                <button type="button" className={`button ${styles.secondary}`} disabled={busy} onClick={() => run(async () => {
+                  const renew = !subscription.renews;
+                  onChange(await request<Me>("/api/account/renewal", { renew }));
+                  track("renewal_changed", { renews: renew, plan: subscription.plan });
+                })}>
                   {subscription.renews ? "Cancel renewal" : "Turn renewal back on"}
                 </button>
               )}

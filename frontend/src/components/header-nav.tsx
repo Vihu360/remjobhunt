@@ -53,8 +53,8 @@ function AccountLinks({ className }: { className?: string }) {
   const { me } = usePremium();
   return (
     <>
-      {!me?.premium && <PremiumButton className={className}><Sparkles size={17} aria-hidden />Get premium</PremiumButton>}
-      <PremiumButton className={className} view={me?.account ? "account" : "sign-in"}><UserRound size={17} aria-hidden />{me?.account ? "Account" : "Sign in"}</PremiumButton>
+      {!me?.premium && <PremiumButton className={className} source="header"><Sparkles size={17} aria-hidden />Get premium</PremiumButton>}
+      <PremiumButton className={className} source="header" view={me?.account ? "account" : "sign-in"}><UserRound size={17} aria-hidden />{me?.account ? "Account" : "Sign in"}</PremiumButton>
     </>
   );
 }

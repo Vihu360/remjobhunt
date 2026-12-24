@@ -14,6 +14,7 @@ import { blurb, type CompanyDetail } from "@/lib/companies";
 import { filtersToHref, jobsApiPath, NO_FILTERS, WORKPLACES, type JobFilters, type JobResults } from "@/lib/jobs";
 import { SITE_NAME } from "@/lib/site";
 import { CompanySkeleton } from "./company-skeleton";
+import { tracked } from "@/lib/tracking";
 import styles from "./page.module.css";
 
 /** Null for a company we don't know; throws when the API can't be reached. */
@@ -122,7 +123,8 @@ async function Company({ params }: { params: PageProps<"/companies/[slug]">["par
           <div>
             <h1 id="company-name">{company.name}</h1>
             {company.website && (
-              <a href={company.website} target="_blank" rel="noopener noreferrer" className={styles.site}>
+              <a href={company.website} target="_blank" rel="noopener noreferrer" className={styles.site}
+                {...tracked("company_link_clicked", { company: company.name, kind: "website" })}>
                 {host(company.website)} <ExternalLink size={14} aria-hidden />
               </a>
             )}
@@ -145,17 +147,19 @@ async function Company({ params }: { params: PageProps<"/companies/[slug]">["par
             ? <a href="#roles" className={`button ${styles.primary}`}>See {company.jobs === 1 ? "the role" : "all roles"} <ArrowRight size={18} aria-hidden /></a>
             : <Link href="/companies" className={`button ${styles.primary}`}>Find companies hiring now</Link>}
           {company.website && (
-            <a href={company.website} target="_blank" rel="noopener noreferrer" className={`button ${styles.secondary}`}>
+            <a href={company.website} target="_blank" rel="noopener noreferrer" className={`button ${styles.secondary}`}
+              {...tracked("company_link_clicked", { company: company.name, kind: "website" })}>
               Visit {host(company.website)} <ExternalLink size={17} aria-hidden />
             </a>
           )}
           {company.careersUrl && (
-            <a href={company.careersUrl} target="_blank" rel="noopener noreferrer" className={`button ${styles.secondary}`}>
+            <a href={company.careersUrl} target="_blank" rel="noopener noreferrer" className={`button ${styles.secondary}`}
+              {...tracked("company_link_clicked", { company: company.name, kind: "careers" })}>
               Open their careers page <ExternalLink size={17} aria-hidden />
             </a>
           )}
           {company.locked && (
-            <PremiumButton className={`button ${styles.secondary}`}>
+            <PremiumButton className={`button ${styles.secondary}`} source="company_links">
               <Lock size={17} aria-hidden /> Unlock the company links
             </PremiumButton>
           )}

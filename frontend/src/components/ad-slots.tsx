@@ -7,6 +7,8 @@ import { adImage, domain, type Ad, type AdSpace } from "@/lib/ads";
 import { AdForm, EditAd } from "./ad-form";
 import { request, usePremium } from "./premium";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
+import { track } from "@/lib/analytics";
+import { tracked } from "@/lib/tracking";
 import styles from "./ad-slots.module.css";
 
 type View = "form" | "edit" | "confirming" | "live" | "slow";
@@ -29,7 +31,8 @@ function AdCard({ ad, onEdit }: { ad: Ad; onEdit?: () => void }) {
   if (onEdit) return <button type="button" className={styles.ad} aria-haspopup="dialog" onClick={onEdit}>{content}</button>;
   if (!ad.link) return <div className={styles.ad} title={ad.description}>{content}</div>;
   return (
-    <a className={styles.ad} href={ad.link} target="_blank" rel="sponsored nofollow noopener noreferrer" title={`${ad.description} (${domain(ad.link)})`}>
+    <a className={styles.ad} href={ad.link} target="_blank" rel="sponsored nofollow noopener noreferrer" title={`${ad.description} (${domain(ad.link)})`}
+      {...tracked("ad_clicked", { ad_id: String(ad.id), ad_name: ad.name })}>
       {content}
     </a>
   );
@@ -39,6 +42,7 @@ function AdCard({ ad, onEdit }: { ad: Ad; onEdit?: () => void }) {
 export function AdSlots({ space }: { space: AdSpace }) {
   const router = useRouter();
   const { me, loaded } = usePremium();
+  const { price } = space;
   const [view, setView] = useState<View | null>(null);
   /** When the advertiser's own ad ends, on coming back from paying. */
   const [until, setUntil] = useState("");
@@ -55,6 +59,7 @@ export function AdSlots({ space }: { space: AdSpace }) {
         if (stopped) return;
         if (ad?.live && ad.until) {
           setUntil(new Date(ad.until).toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" }));
+          track("ad_purchased", { price });
           setView("live");
           router.refresh();
           return;
@@ -65,10 +70,11 @@ export function AdSlots({ space }: { space: AdSpace }) {
       if (!stopped) setView("slow");
     })();
     return () => { stopped = true; };
-  }, [router]);
+  }, [router, price]);
 
   async function buy(body: Record<string, string>) {
     const { url } = await request<{ url: string }>("/api/ads", body);
+    track("ad_checkout_started", { price });
     location.assign(url);
     // Stay busy while the browser leaves for the checkout page.
     await new Promise((resolve) => setTimeout(resolve, 10_000));
@@ -82,7 +88,7 @@ export function AdSlots({ space }: { space: AdSpace }) {
         {space.ads.map((ad) => <li key={ad.id}><AdCard ad={ad} onEdit={mine.has(ad.id) ? () => { setEditing(ad); setView("edit"); } : undefined} /></li>)}
         {Array.from({ length: empty }, (_, i) => (
           <li key={i}>
-            <button type="button" className={`${styles.ad} ${styles.open}`} aria-haspopup="dialog" onClick={() => setView("form")}>
+            <button type="button" className={`${styles.ad} ${styles.open}`} aria-haspopup="dialog" onClick={() => setView("form")} {...tracked("ad_form_opened", { price: space.price })}>
               <span className={styles.plus}><Plus size={20} aria-hidden /></span>
               <span className={styles.text}>
                 <span className={styles.head}><strong>Your brand here</strong></span>

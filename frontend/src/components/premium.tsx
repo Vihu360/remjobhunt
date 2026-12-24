@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { MyAd } from "@/lib/ads";
+import { identify, track } from "@/lib/analytics";
 import { saveJob, syncSavedJobs, unsaveJob, useSavedIds } from "@/lib/stored";
 import { PremiumModal, type View } from "./premium-modal";
 
@@ -47,7 +48,7 @@ let asking: Promise<Me> | null = null;
 /** Who's signed in. Asked again while the answer is on its way, it waits for that one (React starts everything twice in development). */
 const askWho = () => (asking ??= request<Me>("/api/account").finally(() => { asking = null; }));
 
-const Premium = createContext<{ me: Me | null; loaded: boolean; open: (view?: View) => void; reload: () => Promise<void> } | null>(null);
+const Premium = createContext<{ me: Me | null; loaded: boolean; open: (view?: View, source?: string) => void; reload: () => Promise<void> } | null>(null);
 
 export function usePremium() {
   const value = useContext(Premium);
@@ -65,10 +66,15 @@ export function useSavedJobs() {
     toggle: (id: string) => {
       // For the moment it takes to learn who this is, there's nothing right to do.
       if (!loaded) return;
-      if (ids.includes(id)) void unsaveJob(id);
-      else if (!me?.premium) open("main");
-      else if (!me.account) open("sign-in");
-      else void saveJob(id);
+      if (ids.includes(id)) {
+        track("job_unsaved", { job_id: id });
+        void unsaveJob(id);
+      } else if (!me?.premium) open("main", "save_job");
+      else if (!me.account) open("sign-in", "save_job");
+      else {
+        track("job_saved", { job_id: id });
+        void saveJob(id);
+      }
     },
   };
 }
@@ -87,6 +93,7 @@ export function PremiumProvider({ children }: { children: ReactNode }) {
 
   const accept = useCallback((next: Me) => {
     setMe(next);
+    void identify(next.account && { email: next.account.email, premium: next.premium, plan: next.account.subscription?.plan ?? null });
     void syncSavedJobs(next.account?.email ?? null, next.premium, next.savedJobs);
   }, []);
 
@@ -97,7 +104,9 @@ export function PremiumProvider({ children }: { children: ReactNode }) {
   }, [accept, router]);
 
   const load = useCallback(() => askWho().then(accept).catch(() => {}).finally(() => setLoaded(true)), [accept]);
-  const open = useCallback((next: View = "main") => {
+  /** `source` says which button it was, to see what makes people want premium. */
+  const open = useCallback((next: View = "main", source = "other") => {
+    track("premium_modal_opened", { view: next, source });
     setView(next);
     void load();
   }, [load]);
@@ -111,13 +120,17 @@ export function PremiumProvider({ children }: { children: ReactNode }) {
       for (const name of CHECKOUT_PARAMS) url.searchParams.delete(name);
       router.replace(url.pathname + url.search + url.hash, { scroll: false });
       await load();
-      if (failed) return setView("failed");
+      if (failed) {
+        track("checkout_failed");
+        return setView("failed");
+      }
       setView("confirming");
       // Dodo can take a few seconds to settle a payment.
       for (let i = 0; i < 8; i++) {
         const now = await request<Me>("/api/account/refresh", {}).catch(() => null);
         if (now?.premium) {
           update(now);
+          track("premium_purchased", { plan: now.account?.subscription?.plan, price: now.plans.find((p) => p.id === now.account?.subscription?.plan)?.price });
           return setView("done");
         }
         await wait(2500);
@@ -142,7 +155,7 @@ export function PremiumProvider({ children }: { children: ReactNode }) {
 }
 
 /** A button that opens the modal: at the plans, unless `view` says otherwise. */
-export function PremiumButton({ className, view, children }: { className?: string; view?: View; children: ReactNode }) {
+export function PremiumButton({ className, view, source, children }: { className?: string; view?: View; source: string; children: ReactNode }) {
   const { open } = usePremium();
-  return <button type="button" className={className} aria-haspopup="dialog" onClick={() => open(view)}>{children}</button>;
+  return <button type="button" className={className} aria-haspopup="dialog" onClick={() => open(view, source)}>{children}</button>;
 }

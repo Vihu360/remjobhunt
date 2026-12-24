@@ -181,6 +181,13 @@ The frontend goes on Vercel. The API and Postgres run on one server from `docker
 - Only the API's port is published (4000, or `API_PORT`). Postgres is reachable only by the API.
 - On Vercel, set `API_URL` to the API's public address. It's read at build time too, so redeploy after changing it.
 
+## Analytics
+
+PostHog records page views, plain clicks and the events listed in `frontend/src/lib/tracking.ts`. It's off until `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` is set where the frontend is built (on Vercel, redeploy after setting it); `NEXT_PUBLIC_POSTHOG_HOST` picks the US or EU region.
+
+- To record something new, add its name to `TrackedEvent`. Then call `track()` in a browser component, or spread `tracked()` on a link or button, which works in server components too. A `PremiumButton` needs a `source`: which button made someone want premium.
+- `frontend/src/lib/analytics.ts` keeps personal details out: people are known by a hash of their email address, and what the checkout adds to the address (email, license key, payment ids) is removed. Session recording is off.
+
 ## Other files
 
 - `frontend/`: the site. Requests to `/api/*` are passed on to the API, at `API_URL` if set.
