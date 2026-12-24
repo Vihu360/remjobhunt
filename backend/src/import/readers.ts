@@ -208,15 +208,54 @@ const WORKABLE_PLACE: Record<string, Workplace> = { remote: "remote", hybrid: "h
 /** Workable limits its newer API by the day, for all companies at once: when it says to wait, it isn't asked until then. */
 let workableRestsUntil = 0;
 
+/**
+ * Workable's careers data is behind Cloudflare, which refuses an address (429) that asks too much.
+ * Measured from our server: about 145 boards at once after a quiet 15 minutes, then some 7 a minute.
+ * So all of Workable gets one request at a time: quickly until the first refusal, then, after a rest,
+ * slowly until it has been left alone for a while. A refused request is tried again after the rest.
+ */
+const WORKABLE = { gapMs: 1_000, slowGapMs: 10_000, restMs: 30_000, quietMs: 10 * 60_000 };
+let workableTurn: Promise<unknown> = Promise.resolve();
+let workableSlow = false;
+let workableAskedAt = 0;
+export function workableJson(url: string, body?: unknown, { gapMs, slowGapMs, restMs, quietMs } = WORKABLE): Promise<unknown> {
+  const request = workableTurn.then(async () => {
+    if (Date.now() - workableAskedAt > quietMs) workableSlow = false;
+    for (let attempt = 1; ; attempt++) {
+      workableAskedAt = Date.now();
+      const response = await fetch(url, {
+        method: body === undefined ? "GET" : "POST",
+        headers: { "user-agent": USER_AGENT, accept: "application/json", ...(body !== undefined && { "content-type": "application/json" }) },
+        body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(30_000),
+      });
+      if (response.status === 429) {
+        // The newer API's own allowance: it says for how long, and the rest of Workable still answers.
+        const seconds = Number(response.headers.get("retry-after"));
+        if (seconds > 60) throw new LongWait(url, seconds);
+        workableSlow = true;
+        if (attempt < 3) {
+          await sleep(restMs * attempt);
+          continue;
+        }
+      }
+      if (!response.ok) throw new Error(`${response.status} ${response.statusText} from ${url}`);
+      if (!response.headers.get("content-type")?.includes("json")) throw new Error(`200 Not a job board: ${url}`);
+      return (await response.json()) as unknown;
+    }
+  });
+  workableTurn = request.catch(() => {}).then(() => sleep(workableSlow ? slowGapMs : gapMs));
+  return request;
+}
+
 async function readWorkable(token: string, base: Base): Promise<BoardJob[]> {
   const account = encodeURIComponent(token);
-  const data = (await getJson(`https://apply.workable.com/api/v1/widget/accounts/${account}?details=true`)) as { name?: string; jobs?: any[] };
+  const data = (await workableJson(`https://apply.workable.com/api/v1/widget/accounts/${account}?details=true`)) as { name?: string; jobs?: any[] };
   // The newer API says remote, hybrid or on-site; the widget only says remote or not.
   const workplaces = new Map<string, Workplace>();
   if (Date.now() >= workableRestsUntil) try {
     let next: string | undefined;
     do {
-      const page = (await getJson(`https://apply.workable.com/api/v3/accounts/${account}/jobs`, {
+      const page = (await workableJson(`https://apply.workable.com/api/v3/accounts/${account}/jobs`, {
         query: "", location: [], department: [], worktype: [], remote: [], ...(next && { token: next }),
       })) as { results?: any[]; nextPage?: string };
       for (const r of page.results ?? []) if (WORKABLE_PLACE[r.workplace]) workplaces.set(r.shortcode, WORKABLE_PLACE[r.workplace]);

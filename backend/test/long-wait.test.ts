@@ -32,5 +32,6 @@ test("Workable's jobs are still read while its newer API refuses, which is asked
     assert.equal((await readBoard({ name: "Acme", ats: "workable", token })).length, 1);
   }
   assert.equal(newer, 1);
-  assert.ok(Date.now() - started < 2000);
+  // Spaced out by a second each, but never the hours it asked for.
+  assert.ok(Date.now() - started < 10_000);
 });

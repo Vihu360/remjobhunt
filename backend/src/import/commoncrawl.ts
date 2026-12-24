@@ -1,7 +1,7 @@
 import { prisma } from "../db.ts";
 import { NOT_A_JOB, readBoard } from "./ats.ts";
 import { getJson } from "./http.ts";
-import { oracleName, oraclePage, workdayJson, workdayName, zohoHost, workdayParts } from "./readers.ts";
+import { oracleName, oraclePage, workableJson, workdayJson, workdayName, zohoHost, workdayParts } from "./readers.ts";
 import type { Ats } from "./companies.ts";
 import { decodeEntities } from "./text.ts";
 
@@ -105,7 +105,7 @@ Object.assign(SOURCES, {
       return match && !/^(j|api|careers|static|assets|login)$/i.test(match[1]) ? match[1].toLowerCase() : null;
     },
     check: (token: string) => checkByReading("workable", token, async () =>
-      String(((await getJson(`https://apply.workable.com/api/v1/widget/accounts/${encodeURIComponent(token)}`)) as { name?: string }).name ?? "").trim() || null),
+      String(((await workableJson(`https://apply.workable.com/api/v1/widget/accounts/${encodeURIComponent(token)}`)) as { name?: string }).name ?? "").trim() || null),
   },
   smartrecruiters: {
     queries: ["jobs.smartrecruiters.com/*", "careers.smartrecruiters.com/*"],
