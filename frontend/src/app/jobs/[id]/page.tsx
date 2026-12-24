@@ -77,7 +77,6 @@ async function Job({ params }: { params: PageProps<"/jobs/[id]">["params"] }) {
   const Icon = CATEGORY_ICONS[job.category];
   const label = categoryLabel(job.category);
   // Premium: the API sends no apply link without it.
-  const host = job.applyUrl && new URL(job.applyUrl).hostname.replace(/^www\./, "");
   const { companyJobs, companyRoles, categoryJobs } = job.related;
   const companyPage = companyHref(job.companySlug);
   const split = job.cities.length > 0 && job.countries.length > 0;
@@ -206,7 +205,7 @@ async function Job({ params }: { params: PageProps<"/jobs/[id]">["params"] }) {
           </div>
         )}
         <p className={styles.source}>
-          Copied from {job.company}’s job board{host && ` on ${host}`}. If anything here differs, the company’s page is right.
+          Copied from company job board. If anything here differs, the company’s page is right.
         </p>
       </section>
 
