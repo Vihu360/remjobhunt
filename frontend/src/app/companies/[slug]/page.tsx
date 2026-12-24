@@ -6,13 +6,16 @@ import { cache, Suspense } from "react";
 import { CompanyLogo } from "@/components/company-logo";
 import { Description } from "@/components/description";
 import { JobList } from "@/components/job-board";
+import { JsonLd } from "@/components/json-ld";
 import { PremiumButton } from "@/components/premium";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
 import { apiFetch } from "@/lib/api";
 import { CATEGORY_ICONS } from "@/lib/category-icons";
 import { blurb, type CompanyDetail } from "@/lib/companies";
 import { filtersToHref, jobsApiPath, NO_FILTERS, WORKPLACES, type JobFilters, type JobResults } from "@/lib/jobs";
+import { countryInText, listed as list } from "@/lib/insights";
 import { SITE_NAME } from "@/lib/site";
+import { breadcrumbLd } from "@/lib/structured-data";
 import { CompanySkeleton } from "./company-skeleton";
 import { tracked } from "@/lib/tracking";
 import styles from "./page.module.css";
@@ -35,7 +38,7 @@ export async function generateMetadata({ params }: PageProps<"/companies/[slug]"
   if (!company) return { title: `Company not found · ${SITE_NAME}`, robots: { index: false } };
   return {
     title: `${company.name}: ${company.jobs ? roles(company.jobs) : "no recent openings"} · ${SITE_NAME}`,
-    description: company.description.length ? blurb(company.description.join("\n"), 155) : `Open roles at ${company.name}, from its own careers page.`,
+    description: company.description.length ? blurb(company.description.join("\n"), 155) : blurb(facts(company) ?? "", 155) || `Open roles at ${company.name}, from its own careers page.`,
     alternates: { canonical: `/companies/${encodeURIComponent(company.slug)}` },
     // A company with no open roles is a thin page: kept for visitors, left out of search.
     ...(!company.jobs && { robots: { index: false, follow: true } }),
@@ -62,8 +65,21 @@ const money = (n: number) => `$${Math.round(n / 1000)}K`;
 const host = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 const roles = (n: number) => `${n.toLocaleString("en")} open ${n === 1 ? "role" : "roles"}`;
 const kind = (label: string) => (label === "Other" ? "other" : label.toLowerCase().replace(/\bai\b/, "AI"));
-/** "engineering, sales and design" */
-const list = (words: string[]) => words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+
+/** The company's hiring in a few sentences, for a visitor or an answer engine. Null when it has no open roles. */
+function facts(company: CompanyDetail) {
+  const { name, jobs, anywhere, paid, usdPay, countries } = company;
+  if (!jobs) return null;
+  const remote = company.workplaces.find((w) => w.id === "remote")?.count ?? 0;
+  const kinds = company.categories.filter((c) => c.id !== "other").slice(0, 3).map((c) => (c.id === "data" ? "data" : kind(c.label).replace(" & ", " and ")));
+  const where = countries.slice(0, 3).map((c) => countryInText(c.code));
+  return [
+    `${name} has ${roles(jobs)} on ${SITE_NAME}${remote === 0 ? "" : remote === jobs ? (jobs === 1 ? ", and it’s remote" : ", all remote") : `, ${remote.toLocaleString("en")} of them remote`}.`,
+    kinds.length ? `It’s hiring for ${list(kinds)} work${where.length ? `, mostly in ${list(where)}` : ""}.` : where.length ? `It’s hiring mostly in ${list(where)}.` : "",
+    anywhere ? `${anywhere === jobs ? (jobs === 1 ? "The role is" : "All roles are") : `${anywhere.toLocaleString("en")} ${anywhere === 1 ? "role is" : "roles are"}`} open to people anywhere in the world.` : "",
+    paid ? `Pay is published for ${paid === jobs ? (jobs === 1 ? "it" : "every role") : `${paid.toLocaleString("en")} of them`}${usdPay ? `, up to ${money(usdPay.max)} a year` : ""}.` : "",
+  ].filter(Boolean).join(" ");
+}
 
 /** Text cut at the first sentence end past `at` characters: [start, rest]. Whole when there's none. */
 function splitAfterSentences(text: string, at: number) {
@@ -78,14 +94,7 @@ function About({ company }: { company: CompanyDetail }) {
     ? splitAfterSentences(company.description[0], 320)
     : company.description;
   if (!lines.length) {
-    const kinds = company.categories.slice(0, 3).map((c) => kind(c.label));
-    const where = company.anywhere ? "including roles open worldwide" : company.countries.length
-      ? `hiring in ${list(company.countries.slice(0, 3).map((c) => countryNames.of(c.code) ?? c.code))}` : "";
-    return (
-      <p className={styles.derived}>
-        {company.name} hasn’t published a description we could find. {kinds.length > 0 && <>From its open roles: it’s hiring mostly for {list(kinds)} work{where ? `, ${where}` : ""}.</>}
-      </p>
-    );
+    return <p className={styles.derived}>{company.name} hasn’t published a description we could find.</p>;
   }
   // Two paragraphs, or about 420 characters, before "Read more".
   let shown = 0, chars = 0;
@@ -131,6 +140,8 @@ async function Company({ params }: { params: PageProps<"/companies/[slug]">["par
           </div>
         </div>
         <About company={company} />
+        {company.jobs > 0 && <p className={styles.derived}>{facts(company)}</p>}
+        <JsonLd data={breadcrumbLd([["Home", "/"], ["Companies", "/companies"], [company.name, `/companies/${encodeURIComponent(company.slug)}`]])} />
         <ul className={styles.chips} aria-label="Hiring at a glance">
           <li><BriefcaseBusiness size={18} aria-hidden /> {company.jobs ? roles(company.jobs) : "No recent openings"}</li>
           {remote > 0 && <li><House size={18} aria-hidden /> {remote === company.jobs ? "All remote" : `${remote.toLocaleString("en")} remote`}</li>}

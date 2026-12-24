@@ -17,10 +17,14 @@ export const metadata = { alternates: { canonical: "/" } };
 
 const POPULAR = ["Engineer", "Designer", "Product manager", "Europe", "Support"];
 
+// The price is also in the API’s PLANS: change both.
 const PROMISES = [
-  { question: "Who is hiring?", answer: "The company itself. Every job comes from its own careers page, and premium includes the link to apply there." },
-  { question: "Where can I work?", answer: "Check the hiring countries on the card, then open the listing. The full description, with any other location rules, comes with premium." },
-  { question: "What does it pay?", answer: "The range in the company’s currency, whenever it publishes one, on the card before you click." },
+  { question: "What is RemjobHunt?", answer: "RemjobHunt is a job board for remote, hybrid and startup jobs. It lists open roles from companies’ own careers pages in one place, so you can filter them by country, type of work, experience and pay." },
+  { question: "Is RemjobHunt free?", answer: "Searching, filtering and browsing jobs is free. Premium starts at $18 for two weeks and adds full job descriptions, the apply link on every job, company links, founder details and saved jobs." },
+  { question: "Who is hiring?", answer: "The company itself. RemjobHunt isn’t a recruiter: every job comes from the hiring company, and you apply on its own site." },
+  { question: "Where can I work from?", answer: "Each job names the countries or regions the company hires in, or says it hires anywhere in the world. Pick your country in the filters to see only the jobs open to you." },
+  { question: "What do the jobs pay?", answer: "The card shows the range in the company’s currency whenever the company publishes one. You can also sort by highest pay, or compare typical pay by role on our salaries page." },
+  { question: "How is it different from other job boards?", answer: "Companies don’t pay to be listed here. We collect jobs from their careers pages, hide repeats of the same role, and remove jobs once they close or are 15 days old." },
 ];
 
 export default function Home({ searchParams }: PageProps<"/">) {
@@ -80,7 +84,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
         </section>
 
         <section className={styles.promises}>
-          <h2>Inside a job listing</h2>
+          <h2>Questions about RemjobHunt</h2>
           <dl>
             {PROMISES.map(({ question, answer }) => (
               <div key={question}><dt>{question}</dt><dd>{answer}</dd></div>

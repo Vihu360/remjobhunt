@@ -1,7 +1,9 @@
+import type { CategoryId } from "./jobs";
+import { ROLE_LANDINGS } from "./landing-roles";
 import { SITE_NAME } from "./site";
 
 /**
- * Pages of remote jobs for one market, written for the searches people make there
+ * Pages of remote jobs for one market or type of work, written for the searches people make there
  * ("remote jobs singapore", "emploi télétravail"). Each lists remote jobs that hire there or worldwide.
  */
 export interface Landing {
@@ -14,6 +16,9 @@ export interface Landing {
   lang: "en" | "fr";
   /** ISO codes of the countries it covers; none for jobs open worldwide only. */
   countries: string[];
+  /** For a page about one type of work, in any place: which, and its name in a sentence ("software engineering"). */
+  category?: CategoryId;
+  work?: string;
   title: string;
   description: string;
   h1: string;
@@ -224,5 +229,8 @@ export const LANDINGS: Landing[] = [
   },
 ];
 
+/** Every page here: places, then types of work. */
+export const ALL_LANDINGS = [...LANDINGS, ...ROLE_LANDINGS];
+
 /** The pages under /remote-jobs/, by slug. */
-export const REMOTE_JOBS = new Map(LANDINGS.filter((l) => l.path.startsWith("/remote-jobs/")).map((l) => [l.path.split("/").pop()!, l]));
+export const REMOTE_JOBS = new Map(ALL_LANDINGS.filter((l) => l.path.startsWith("/remote-jobs/")).map((l) => [l.path.split("/").pop()!, l]));

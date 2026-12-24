@@ -1,4 +1,4 @@
-import { LANDINGS } from "./landing";
+import { ALL_LANDINGS } from "./landing";
 import { absolute } from "./site";
 
 const API = process.env.API_URL ?? "http://localhost:4000";
@@ -19,7 +19,10 @@ export const PAGES: { path: string; priority: number }[] = [
   { path: "/", priority: 1 },
   { path: "/jobs", priority: 0.9 },
   { path: "/companies", priority: 0.7 },
-  ...LANDINGS.map((l) => ({ path: l.path, priority: 0.9 })),
+  { path: "/remote-salaries", priority: 0.8 },
+  { path: "/remote-work-report", priority: 0.8 },
+  { path: "/about", priority: 0.5 },
+  ...ALL_LANDINGS.map((l) => ({ path: l.path, priority: 0.9 })),
 ];
 
 const escapeXml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

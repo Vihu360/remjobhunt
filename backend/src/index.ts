@@ -16,6 +16,7 @@ import { searchWebsites } from "./import/website-boards.ts";
 import { discoverWorkingNomads } from "./import/workingnomads.ts";
 import { importJobs } from "./import/run.ts";
 import { BadCursor, CATEGORIES, countriesWithJobs, EXPERIENCE, getJob, jobsById, POSTED_WITHIN, searchJobs, shown, sitemapJobs, sitemapSummary, summary, type Experience, type PostedWithin } from "./jobs.ts";
+import { insight, report } from "./insights.ts";
 import { premiumGate } from "./premium.ts";
 import { addSubscriber } from "./subscribers.ts";
 
@@ -139,6 +140,22 @@ app.get("/api/companies/:slug", async (req, res) => {
 /** Every country, with how many open jobs someone living there can apply for. */
 app.get("/api/countries", async (_req, res) => {
   res.json({ countries: await countriesWithJobs() });
+});
+
+/** Remote jobs in numbers: by type of work, country and experience, with typical pay. */
+app.get("/api/insights", async (_req, res) => {
+  res.json(await report());
+});
+
+const insightQuery = jobQuery.pick({ category: true, country: true, anywhere: true });
+/** The same numbers for one type of work or place. */
+app.get("/api/insights/summary", async (req, res) => {
+  const query = insightQuery.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: "Invalid filters." });
+    return;
+  }
+  res.json(await insight(query.data));
 });
 
 /** What the sitemaps list: how many files of jobs, and every company hiring now. */

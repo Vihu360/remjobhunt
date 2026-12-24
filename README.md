@@ -164,19 +164,21 @@ No duplicates:
 
 ## Search engines and AI answer engines
 
-The site lives at https://remjobhunt.com. Canonical tags, sitemaps, `robots.txt`, `llms.txt` and structured data are built from the frontend's `SITE_URL`, which defaults to that address in a production build (`next build`/`next start`) and to `http://localhost:3000` under `next dev`. The backend needs `SITE_URL=https://remjobhunt.com` in its own `.env` when live (secure cookies, payment return links). Redirect `www.remjobhunt.com` to `https://remjobhunt.com` so search engines see one address.
+The site lives at https://www.remjobhunt.com. Canonical tags, sitemaps, `robots.txt`, `llms.txt` and structured data are built from the frontend's `SITE_URL`, which defaults to that address in a production build (`next build`/`next start`) and to `http://localhost:3000` under `next dev`. The backend needs `SITE_URL=https://www.remjobhunt.com` in its own `.env` when live (secure cookies, payment return links). Vercel redirects `remjobhunt.com` to `www.remjobhunt.com`, so search engines see one address.
 
 - `/sitemap.xml` is an index of `/sitemaps/pages.xml`, `/sitemaps/companies.xml` (companies hiring now) and `/sitemaps/jobs-<n>.xml` (every job shown, 40,000 a file), read from `GET /api/sitemap` and `GET /api/sitemap/jobs/:n`. Submit it in Google Search Console and Bing Webmaster Tools.
 - `robots.txt` lets every crawler in, AI ones included, except `/api/`, `/saved` and test pages. `/llms.txt` describes the site for AI assistants.
 - Job pages carry `JobPosting` data for Google for Jobs, built in `frontend/src/lib/structured-data.ts`. Its description is what the page shows, as Google requires, so without premium it's the description's opening.
 - Searches, filters and later pages of `/jobs` and `/companies` are `noindex, follow`, and so are companies with no open roles.
 - Pages for each market (`/remote-jobs/singapore`, `/fr/emploi-teletravail` and others) are written in `frontend/src/lib/landing.ts`: add an entry for a new one, and the footer, sitemap and `llms.txt` list it. Their questions and answers are also given as `FAQPage` data.
+- Pages for each type of work (`/remote-jobs/engineering` and others) are written in `frontend/src/lib/landing-roles.ts`, and listed in the same places.
+- `/remote-salaries`, `/remote-work-report` and the summary on each `/remote-jobs/` page show live numbers from `GET /api/insights` and `GET /api/insights/summary` (`backend/src/insights.ts`), kept for 30 minutes. Pay needs at least 20 jobs. Deploy the API before the frontend when these change.
 
 ## Deploying
 
 The frontend goes on Vercel. The API and Postgres run on one server from `docker-compose.prod.yml`:
 
-- `.env` there needs `POSTGRES_PASSWORD` (letters and digits only). `backend/.env` needs the settings in `backend/.env.example`, with `SITE_URL=https://remjobhunt.com`; `PORT` and `DATABASE_URL` are set for it.
+- `.env` there needs `POSTGRES_PASSWORD` (letters and digits only). `backend/.env` needs the settings in `backend/.env.example`, with `SITE_URL=https://www.remjobhunt.com`; `PORT` and `DATABASE_URL` are set for it.
 - Start or update it: `git pull && docker compose -f docker-compose.prod.yml up -d --build`. Migrations are applied on start.
 - Only the API's port is published (4000, or `API_PORT`). Postgres is reachable only by the API.
 - On Vercel, set `API_URL` to the API's public address. It's read at build time too, so redeploy after changing it.

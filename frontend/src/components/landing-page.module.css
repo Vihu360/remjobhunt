@@ -3,6 +3,9 @@
 .intro { max-width: 70ch; margin: 14px 0 28px; font-size: clamp(16px, 1.2vw, 19px); line-height: 1.55; color: var(--ink-soft); }
 .intro a { color: var(--ink); text-underline-offset: 4px; }
 
+/* Holds its height while the numbers load, so the jobs below don't jump. */
+.answer { max-width: 76ch; min-height: 5.1em; margin: 0 0 28px; padding: 16px 20px; border-left: 4px solid var(--wall); border-radius: 0 12px 12px 0; background: #eff4e8; font-size: 17px; line-height: 1.6; }
+
 .faq { margin-top: clamp(48px, 6vw, 80px); padding-top: 32px; border-top: 1px solid var(--line); }
 .faq h2, .places h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: -.04em; font-size: clamp(28px, 3vw, 42px); }
 .faq dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 40px; margin-top: 24px; }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LANDINGS } from "@/lib/landing";
+import { ROLE_LANDINGS } from "@/lib/landing-roles";
 import { SITE_NAME_PARTS } from "@/lib/site";
 import { HeaderNav } from "./header-nav";
 import styles from "./site-chrome.module.css";
@@ -33,14 +34,21 @@ export function SiteFooter() {
       <nav aria-label="Footer">
         <Link href="/jobs">Find jobs</Link>
         <Link href="/companies">Companies</Link>
+        <Link href="/remote-salaries">Salaries</Link>
+        <Link href="/remote-work-report">Remote work report</Link>
+        <Link href="/about">About</Link>
         <Link href="/saved">Saved jobs</Link>
         <Link href="/#alerts">Job alerts</Link>
         <Link href="/#hire">Post a job</Link>
       </nav>
-      {/* Every page links to each market's page: how search engines find them and see what matters. */}
+      {/* Every page links to each market's and type of work's page: how search engines find them and see what matters. */}
       <nav aria-label="Remote jobs by place" className={styles.places}>
         <span>Remote jobs in</span>
         {LANDINGS.map((l) => <Link key={l.path} href={l.path} hrefLang={l.lang} lang={l.lang}>{l.label}</Link>)}
+      </nav>
+      <nav aria-label="Remote jobs by type of work" className={styles.places}>
+        <span>Remote jobs by type</span>
+        {ROLE_LANDINGS.map((l) => <Link key={l.path} href={l.path}>{l.label}</Link>)}
       </nav>
     </footer>
   );

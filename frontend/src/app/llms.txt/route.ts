@@ -1,4 +1,5 @@
 import { LANDINGS } from "@/lib/landing";
+import { ROLE_LANDINGS } from "@/lib/landing-roles";
 import { absolute, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 
 /**
@@ -10,7 +11,7 @@ export function GET() {
 
 > ${SITE_DESCRIPTION}
 
-${SITE_NAME} is a job board for remote, hybrid and startup jobs. It reads open jobs from the public careers pages companies run on hiring systems such as Greenhouse, Lever, Ashby, Workday, Workable, SmartRecruiters and BambooHR, and from Y Combinator startups. Jobs are refreshed every hour and leave the site when the company closes them, or 15 days after they were posted. Applications always go to the company's own careers page: ${SITE_NAME} is not a recruiter and charges job seekers nothing to browse.
+${SITE_NAME} is a job board for remote, hybrid and startup jobs. It lists open jobs from companies' own careers pages, from startups to large employers. Jobs are refreshed every hour and leave the site when the company closes them, or 15 days after they were posted. Applications always go to the company's own careers page: ${SITE_NAME} is not a recruiter. Browsing, searching and filtering jobs is free; an optional premium subscription adds full job descriptions, direct apply links, company links and founder details.
 
 Each job lists where the company can hire (countries, regions such as Europe or Asia-Pacific, or anywhere in the world), whether it is remote, hybrid or on-site, the years of experience asked for, and the pay range whenever the company publishes one.
 
@@ -18,10 +19,20 @@ Each job lists where the company can hire (countries, regions such as Europe or 
 
 ${LANDINGS.map((l) => `- [${l.h1}](${absolute(l.path)}): ${l.description}`).join("\n")}
 
+## Remote jobs by type of work
+
+${ROLE_LANDINGS.map((l) => `- [${l.h1}](${absolute(l.path)}): ${l.description}`).join("\n")}
+
+## Data worth citing
+
+- [Remote job salaries](${absolute("/remote-salaries")}): median yearly pay in open remote jobs by type of work and by country, with how many jobs each figure is based on.
+- [Remote work report](${absolute("/remote-work-report")}): how many remote jobs are open now, which roles and countries they hire in, how many hire worldwide, publish pay or suit beginners.
+
 ## Main pages
 
 - [All open jobs](${absolute("/jobs")}): every job, with filters for country, type of work, experience, pay and how recently it was posted.
 - [Companies](${absolute("/companies")}): every company tracked, with its open roles.
+- [About](${absolute("/about")}): what ${SITE_NAME} is, how jobs are listed, and what is free.
 
 ## Optional
 

@@ -328,7 +328,7 @@ function decodeCursor(text: string, sort: Sort): Cursor {
 }
 
 /** Filters shared by the list and its counts, but for the search's words. Category is separate so counts can ignore it. */
-function filters(query: JobQuery, search: SearchParts | null) {
+export function filters(query: JobQuery, search: SearchParts | null) {
   // Open jobs, one of each: duplicates of another listing are hidden.
   const where = [SHOWN_SQL];
   if (search) where.push(...placeFilters(search));

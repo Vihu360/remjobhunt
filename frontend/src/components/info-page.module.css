@@ -1,0 +1,32 @@
+/* Pages of text and numbers: salaries, the remote work report, about. */
+.page { padding: 24px var(--gutter) 72px; }
+.page h1, .page h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: -.045em; }
+.page h1 { font-size: clamp(36px, 4.4vw, 64px); }
+.page h2 { font-size: clamp(26px, 2.6vw, 38px); }
+.page section { margin-top: clamp(36px, 4.5vw, 60px); }
+.page section > p, .page > p { max-width: 70ch; margin-top: 14px; font-size: 17px; line-height: 1.6; }
+.page .lead { padding: 16px 20px; border-left: 4px solid var(--wall); border-radius: 0 12px 12px 0; background: #eff4e8; }
+.page .note { color: var(--ink-soft); font-size: 15px; }
+.page a { text-underline-offset: 4px; }
+
+.crumbs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; font-size: 14px; color: var(--ink-soft); }
+.crumbs a { color: inherit; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px 28px; margin-top: 28px; }
+.stats > div { display: flex; flex-direction: column-reverse; padding-top: 14px; border-top: 1px solid #97a497; }
+.stats dd { font: 400 clamp(32px, 3.2vw, 46px)/1.1 Georgia, serif; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.stats dt { margin-top: 4px; color: var(--ink-soft); font-size: 15px; }
+
+/* A wide table scrolls inside its own box on a phone. */
+.scroll { margin-top: 20px; overflow-x: auto; }
+.scroll table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 16px; }
+.scroll caption { padding-bottom: 10px; text-align: left; color: var(--ink-soft); font-size: 15px; }
+.scroll th, .scroll td { padding: 11px 16px 11px 0; border-bottom: 1px solid var(--line); text-align: left; font-variant-numeric: tabular-nums; }
+.scroll thead th { font-size: 14px; color: var(--ink-soft); font-weight: 650; border-bottom-color: #97a497; }
+.scroll tbody th { font-weight: 600; }
+.scroll th:not(:first-child), .scroll td { text-align: right; }
+
+.links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.links a { display: inline-block; padding: 8px 16px; border: 1px solid #a8b0a5; border-radius: 30px; text-decoration: none; font-size: 15px; }
+.links a:hover { background: #e9eddf; }
+.loading { min-height: 70vh; }
