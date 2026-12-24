@@ -58,12 +58,6 @@ export default function JobPage({ params }: PageProps<"/jobs/[id]">) {
   );
 }
 
-const SYSTEMS: Record<JobDetail["source"], string> = {
-  greenhouse: "Greenhouse", ashby: "Ashby", lever: "Lever", bamboohr: "BambooHR", workday: "Workday", workable: "Workable",
-  smartrecruiters: "SmartRecruiters", personio: "Personio", recruitee: "Recruitee", breezy: "Breezy HR", rippling: "Rippling", gem: "Gem",
-  teamtailor: "Teamtailor", pinpoint: "Pinpoint", oracle: "Oracle", keka: "Keka", zoho: "Zoho Recruit", ycombinator: "Y Combinator",
-};
-
 const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
 const sincePosted = (iso: string) => ago(iso, Date.now());
 
@@ -165,7 +159,7 @@ async function Job({ params }: { params: PageProps<"/jobs/[id]">["params"] }) {
             <div><dt><Wallet size={18} aria-hidden /> Pay</dt><dd>{job.salary ? formatPay(job.salary) : "Not listed"}</dd></div>
             <div><dt><Building2 size={18} aria-hidden /> Open roles</dt><dd>{companyJobs > 1 ? <Link href={companyPage}>{companyJobs} at {job.company}</Link> : `Only this one at ${job.company}`}</dd></div>
           </dl>
-          <p className={styles.listedOn}>Listed on {job.company}’s {SYSTEMS[job.source]} job board. We check it every hour and take the job down once it closes.</p>
+          <p className={styles.listedOn}>We check this job every hour and take it down once it closes.</p>
         </section>
 
         <section className={`${styles.card} ${styles.nudge}`}>
