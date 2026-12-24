@@ -1,6 +1,7 @@
 # The live backend: the API and its Postgres. The frontend is on Vercel.
 # Needs .env (POSTGRES_PASSWORD) and backend/.env (the API's settings). See "Deploying" in README.md.
-#   docker compose -f docker-compose.prod.yml up -d --build
+#   ./deploy.sh
+# The API is api-blue or api-green, one live at a time; the proxy sends requests to the live one.
 name: remjobhunt
 
 x-logging: &logging
@@ -8,6 +9,28 @@ x-logging: &logging
   options:
     max-size: "10m"
     max-file: "3"
+
+x-api: &api
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+  restart: unless-stopped
+  init: true
+  depends_on:
+    db:
+      condition: service_healthy
+  env_file: backend/.env
+  # These win over backend/.env.
+  environment:
+    PORT: "4000"
+    DATABASE_URL: postgres://remotejobs:${POSTGRES_PASSWORD}@db:5432/remotejobs
+  healthcheck:
+    test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+    interval: 30s
+    timeout: 5s
+    retries: 3
+    start_period: 60s
+  logging: *logging
 
 services:
   db:
@@ -30,29 +53,25 @@ services:
       retries: 20
     logging: *logging
 
-  api:
-    build:
-      context: .
-      dockerfile: backend/Dockerfile
+  # Which one is live is in deploy/live/live.conf, written by deploy.sh.
+  proxy:
+    image: nginx:1.28-alpine
     restart: unless-stopped
-    init: true
-    depends_on:
-      db:
-        condition: service_healthy
-    env_file: backend/.env
-    # These win over backend/.env.
-    environment:
-      PORT: "4000"
-      DATABASE_URL: postgres://remotejobs:${POSTGRES_PASSWORD}@db:5432/remotejobs
     ports:
       - "${API_PORT:-4000}:4000"
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 60s
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./deploy/live:/etc/nginx/live:ro
     logging: *logging
+
+  # In profiles, so that a plain `up` never starts both.
+  api-blue:
+    <<: *api
+    profiles: [blue]
+
+  api-green:
+    <<: *api
+    profiles: [green]
 
 volumes:
   pgdata:

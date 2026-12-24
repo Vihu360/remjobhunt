@@ -6,3 +6,4 @@ node_modules/
 backend/src/generated/
 we-work-remotely-scraper/
 JobSpy/
+deploy/live/

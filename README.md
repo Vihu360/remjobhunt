@@ -114,6 +114,7 @@ unless the company is already read another way. BambooHR is done; Greenhouse, Le
 
 - `backend/src/import/readers.ts` reads Workday, Workable, SmartRecruiters, Personio, Recruitee, Breezy, Rippling, Gem, Teamtailor, Pinpoint, Oracle Recruiting, Keka and Zoho Recruit.
   Workday, SmartRecruiters, Pinpoint and Oracle need a request a job, so one import asks for at most `NEW_PER_READ` (100) new jobs a company, newest first; the next imports get the rest.
+- Workable refuses an address that asks too much: from the server, about 145 boards at once, then some 7 a minute. `workableJson` sends one request a second until the first refusal, then one every 10 seconds, so an import reads part of its boards, those read longest ago first.
 - Workday refuses requests (429) after a burst, so `workdayJson` sends each of its servers one at a time, and an import spends at most `WORKDAY_MINUTES` on it.
 - Large employers hiring in India (Accenture, Marriott, Bosch and others) are in `INDIA` in `companies.ts`: only their jobs in India are read.
 - `npm run discover -w backend -- --ats=teamtailor` finds the companies on any one of them in Common Crawl.
@@ -185,7 +186,10 @@ The site lives at https://www.remjobhunt.com. Canonical tags, sitemaps, `robots.
 The frontend goes on Vercel. The API and Postgres run on one server from `docker-compose.prod.yml`:
 
 - `.env` there needs `POSTGRES_PASSWORD` (letters and digits only). `backend/.env` needs the settings in `backend/.env.example`, with `SITE_URL=https://www.remjobhunt.com`; `PORT` and `DATABASE_URL` are set for it.
-- Start or update it: `git pull && docker compose -f docker-compose.prod.yml up -d --build`. Migrations are applied on start.
+- Deploy: `./deploy.sh` in the project folder. It pulls the latest code, backs up the database (compressed, to `~/remjobhunt-backups`, the newest 2 kept), starts the new version next to the live one (`api-blue` and `api-green`), and has nginx switch to it once it answers. If anything fails before that, the live version stays. An import it was running is taken up by the next one.
+- `./deploy.sh rollback` goes back to the version before: the code, not the database. New migrations run while the old version still serves, so they must suit both: add first, and remove in a later deploy.
+- Restore a backup into an empty database: `docker exec -i remjobhunt-db-1 pg_restore -U remotejobs -d <database> < <backup>.dump`.
+- For a first start on a new server, `docker compose -f docker-compose.prod.yml up -d db`, then `./deploy.sh`.
 - Only the API's port is published (4000, or `API_PORT`). Postgres is reachable only by the API.
 - On Vercel, set `API_URL` to the API's public address. It's read at build time too, so redeploy after changing it.
 
