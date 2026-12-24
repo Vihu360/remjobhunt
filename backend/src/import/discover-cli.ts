@@ -1,4 +1,5 @@
 import { prisma } from "../db.ts";
+import { discoverAtsList } from "./ats-list.ts";
 import { DISCOVERABLE, discoverBoards } from "./commoncrawl.ts";
 import type { Ats } from "./companies.ts";
 import { discoverHackerNews } from "./hackernews.ts";
@@ -15,6 +16,7 @@ import { discoverWorkingNomads } from "./workingnomads.ts";
 //   `npm run discover -- --source=remjobs`            companies listed on remjobs.works
 //   `npm run discover -- --source=himalayas`          companies hiring on Himalayas (needs HIMALAYAS_API_KEY; about two hours; --force rereads a fresh one)
 //   `npm run discover -- --source=workingnomads`      boards in Working Nomads jobs' apply links
+//   `npm run discover -- --source=atslist`            boards on the open ats-job-boards list (hours the first time; safe to stop and run again)
 //   `npm run discover -- --source=websites`           boards on the websites of companies with none found yet
 // Boards with jobs are then read by every import. Checked boards are checked again after a week.
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
@@ -32,6 +34,9 @@ try {
     const { boards, checked, withJobs } = await discoverWorkingNomads(console.log);
     const total = await prisma.foundBoard.count({ where: { foundVia: "workingnomads", wanted: { gt: 0 } } });
     console.log(`Working Nomads: ${boards} boards, checked ${checked} in ${seconds()}s, ${withJobs} have jobs (${total} found this way in all). Run \`npm run import\` to put them on the site.`);
+  } else if (source === "atslist") {
+    const { boards, checked, withJobs } = await discoverAtsList(console.log, { budgetMs: Infinity });
+    console.log(`Board list: ${boards} boards, checked ${checked} in ${seconds()}s, kept ${withJobs}. Run \`npm run import\` to put them on the site.`);
   } else if (source === "remjobs") {
     const { companies, found } = await discoverRemjobs(console.log);
     console.log(`remjobs: ${companies} companies, ${found} with their own board found, in ${seconds()}s. Run \`npm run import\` to put them on the site.`);

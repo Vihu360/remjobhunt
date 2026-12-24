@@ -7,6 +7,7 @@ import { AccountError } from "./accounts.ts";
 import { prisma, seedPlaces } from "./db.ts";
 import { COMPANY_SORTS, getCompany, listCompanies } from "./companies.ts";
 import { COUNTRIES } from "./geo.ts";
+import { discoverAtsList } from "./import/ats-list.ts";
 import { DISCOVERABLE, discoverBoards } from "./import/commoncrawl.ts";
 import { discoverHackerNews } from "./import/hackernews.ts";
 import { discoverHimalayas } from "./import/himalayas.ts";
@@ -294,6 +295,8 @@ async function discover() {
     if (process.env.HIMALAYAS_API_KEY) await discoverHimalayas(log).catch((error) => console.error("Himalayas discovery failed:", error));
     // Companies the name search found no board for: looked for on their own websites.
     await searchWebsites(log).catch((error) => console.error("Website search failed:", error));
+    // An open list of boards, filtered: up to three hours a day until all are checked.
+    await discoverAtsList(log).catch((error) => console.error("Board list failed:", error));
     for (const ats of DISCOVERABLE) await discoverBoards(ats, { crawls: 2, recheckDays: DISCOVER_EVERY_DAYS }, log);
   } catch (error) {
     console.error("Board discovery failed:", error);

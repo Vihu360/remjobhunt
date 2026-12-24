@@ -8,7 +8,7 @@ import { companyIdentity } from "./direct-boards.ts";
 import { experienceYears, isInternship } from "./experience.ts";
 
 type Tx = Prisma.TransactionClient;
-export type Origin = "curated" | "wellfound" | "weworkremotely" | "ycombinator" | "remoteok" | "nextleap" | "remjobs" | "commoncrawl" | "portfolio" | "hackernews" | "website" | "workingnomads" | "himalayas";
+export type Origin = "curated" | "wellfound" | "weworkremotely" | "ycombinator" | "remoteok" | "nextleap" | "remjobs" | "commoncrawl" | "portfolio" | "hackernews" | "website" | "workingnomads" | "himalayas" | "atslist";
 
 /** "Acme Labs, Inc." → "acme-labs-inc". */
 export const companySlug = (name: string) => companyIdentity(name).replace(/ /g, "-") || "company";

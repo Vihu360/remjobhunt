@@ -128,7 +128,10 @@ unless the company is already read another way. BambooHR is done; Greenhouse, Le
   what it got; jobs gone from the feed are dropped only after a read that got most of it. Its API terms allow showing its jobs only with its apply links
   and a link back, and never passing them on (no JobPosting data): we don't show them at all, only the companies' own boards.
   `npm run discover -w backend -- --source=himalayas`.
-- Both run in the API server's daily discovery. Arbeitnow (Germany) has a free API too, but asks commercial users to agree a fee first: not used.
+- `backend/src/import/ats-list.ts` checks the boards on the [ATS job boards directory](https://github.com/storesignalhq/ats-job-boards) by StoreSignal (CC BY 4.0), 31,000+ boards on systems we read.
+  Only boards that pass its filter are kept: jobs posted lately, no mass reposting, and mostly remote or a small company (30 open jobs or fewer) where at least a third are remote or in software, data, design or product. Boards with over 300 jobs are skipped.
+  `npm run discover -w backend -- --source=atslist` checks them all; the daily discovery does up to three hours of them.
+- All of these run in the API server's daily discovery. Arbeitnow (Germany) has a free API too, but asks commercial users to agree a fee first: not used.
 
 ### Wellfound, We Work Remotely and Y Combinator, as lists of companies
 

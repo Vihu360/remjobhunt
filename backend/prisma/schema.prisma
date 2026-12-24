@@ -150,6 +150,8 @@ enum BoardOrigin {
   workingnomads
   /// Found by searching for the own board of a company hiring on Himalayas.
   himalayas
+  /// On the open ats-job-boards list on GitHub, and passed its filter: see ats-list.ts and found_boards.
+  atslist
 }
 
 /// Job sites we read only to find companies that are hiring. Their jobs are never shown.

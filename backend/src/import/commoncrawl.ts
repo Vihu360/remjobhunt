@@ -236,6 +236,9 @@ export const DISCOVERABLE = Object.keys(SOURCES) as Ats[];
 /** The board a crawled URL names on a hiring system, if any. */
 export const boardInUrl = (ats: Ats, url: string) => SOURCES[ats]?.token(url) ?? null;
 
+/** The company's name, from its board: for a board found without one. */
+export const boardName = async (ats: Ats, token: string) => (await SOURCES[ats]?.check(token))?.companyName ?? null;
+
 /** The board any link names, on whichever system we read: a careers or apply link. */
 export function boardOfLink(url: string): { ats: Ats; token: string } | null {
   for (const ats of DISCOVERABLE) {
@@ -261,7 +264,7 @@ export async function checkFoundBoards(
   const unique = [...new Map(boards.map((b) => [`${b.ats}:${b.token}`, b])).values()];
   const known = new Map((await prisma.foundBoard.findMany({ select: { ats: true, token: true, checkedAt: true, jobs: true, companyName: true } }))
     .map((b) => [`${b.ats}:${b.token}`, b]));
-  const read = new Set((await prisma.board.findMany({ where: { active: true, origin: { notIn: ["commoncrawl", "portfolio", "hackernews", "website", "workingnomads"] } }, select: { ats: true, token: true } }))
+  const read = new Set((await prisma.board.findMany({ where: { active: true, origin: { notIn: ["commoncrawl", "portfolio", "hackernews", "website", "workingnomads", "atslist"] } }, select: { ats: true, token: true } }))
     .map((b) => `${b.ats}:${b.token.toLowerCase()}`));
   const queue = unique.filter((b) => {
     const k = `${b.ats}:${b.token}`;
@@ -358,9 +361,11 @@ export async function discoverBoards(
   const source = SOURCES[ats]!;
   const found = await boardsInCrawls(ats, crawls, log);
   const since = new Date(Date.now() - recheckDays * 86_400_000);
-  const known = await prisma.foundBoard.findMany({ where: { ats }, select: { token: true, checkedAt: true, jobs: true, companyName: true } });
+  const known = await prisma.foundBoard.findMany({ where: { ats }, select: { token: true, checkedAt: true, jobs: true, companyName: true, foundVia: true } });
   // A board with jobs but no name was checked when only remote and hybrid jobs counted: due again.
   const fresh = new Set(known.filter((b) => b.checkedAt > since && !(b.jobs > 0 && !b.companyName)).map((b) => b.token));
+  // Boards from the open list have their own check, with a filter: this one would let back in what that left out.
+  for (const b of known) if (b.foundVia === "atslist") fresh.add(b.token);
   // Boards imports already read, from our list or found through a job site, need no check.
   for (const b of await prisma.board.findMany({ where: { ats, active: true, origin: { not: "commoncrawl" } }, select: { token: true } })) fresh.add(b.token.toLowerCase());
   const todo = [...new Set([...found, ...known.map((b) => b.token)])].filter((token) => !fresh.has(token));
