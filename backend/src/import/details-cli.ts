@@ -2,9 +2,10 @@ import { prisma } from "../db.ts";
 import { shown } from "../jobs.ts";
 import { fillDescriptions, lookUpDescription } from "./about.ts";
 import { fillLogos, setPageGap } from "./logos.ts";
+import { fillOwnLinks, ownLinksLeft } from "./own-links.ts";
 import { fillWebsites } from "./websites.ts";
 
-// Looks up the website, logo and description of every company never looked up, where an import does a few hundred a time.
+// Looks up the website, logo, description and jobs' own pages of every company due a look, where an import does a few hundred a time.
 // Safe to stop and run again: each company is saved as it's done. `--limit=20` looks up at most that many of each.
 const limit = Number(process.argv.find((a) => a.startsWith("--limit="))?.slice(8) ?? Infinity);
 /** Small, so a run notices quickly that an import has started. */
@@ -20,6 +21,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const left = {
   websites: () => prisma.company.count({ where: { websiteUrl: null, websiteCheckedAt: null, jobs: { some: shown() } } }),
   logos: () => prisma.company.count({ where: { logoUrl: null, logoCheckedAt: null, jobs: { some: { closedAt: null } } } }),
+  "apply links": ownLinksLeft,
   descriptions: () => prisma.company.count({ where: { description: null, descriptionCheckedAt: null, jobs: { some: { closedAt: null } } } }),
 };
 
@@ -71,6 +73,7 @@ try {
   // Companies' own websites first: each is a different host, and a logo found there saves a request to the job board.
   await fillAll("websites", (n) => fillWebsites(n, log, 10 * 60_000));
   await describeFromNewWebsites();
+  await fillAll("apply links", (n) => fillOwnLinks(n, log, 10 * 60_000));
   // Then the job boards, one kind of lookup at a time.
   await fillAll("logos", (n) => fillLogos(n, log), importDone);
   await fillAll("descriptions", (n) => fillDescriptions(n, log), importDone);

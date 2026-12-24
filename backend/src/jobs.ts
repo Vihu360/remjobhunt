@@ -123,7 +123,7 @@ export interface JobQuery {
 
 const LIST_COLUMNS = Prisma.sql`
   j.id AS row_id, j.public_id, j.title, j.company_name, b.ats::text AS ats, j.category::text AS category,
-  c.logo_url AS company_logo, c.slug AS company_slug, j.employment_type, j.apply_url, j.workplace::text AS workplace, j.internship, j.experience_years, j.location_text, j.anywhere, j.countries, j.regions,
+  c.logo_url AS company_logo, c.slug AS company_slug, j.employment_type, coalesce(j.company_apply_url, j.apply_url) AS apply_url, j.workplace::text AS workplace, j.internship, j.experience_years, j.location_text, j.anywhere, j.countries, j.regions,
   j.salary_min::float8 AS salary_min, j.salary_max::float8 AS salary_max, j.salary_currency,
   j.salary_period::text AS salary_period, j.team_zone, j.core_start::float8 AS core_start,
   j.core_end::float8 AS core_end, j.posted_at`;

@@ -19,7 +19,8 @@ Prisma describes it in `backend/prisma/schema.prisma`, with migrations in `backe
 - `companies` and `boards`: each company and its public board on Greenhouse, Ashby, Lever or BambooHR, with how the last read went.
 - `jobs`: every job ever imported. An import never deletes one: a job its board stops listing gets `closed_at` (and `is_closed`, which Postgres keeps in step), and only open jobs are shown. A job that reappears opens again.
   A board that keeps failing keeps its jobs for 48 hours, then they're closed too (`FAILING_HOURS` in `save.ts`).
-  `duplicate_of` hides an open job a job seeker couldn't tell apart from another (same company, title, location and pay); the newest is shown. It's recomputed after every import.
+  `duplicate_of` hides an open job a job seeker couldn't tell apart from another (same company, title, city and workplace). A copy that applies on the company's own site is shown first, a hiring system's link (Greenhouse, Ashby...) being the fallback; then the one with pay, then a description, then the newest. It's recomputed after every import.
+  `apply_url` is the link the board gives, often on the hiring system. `company_apply_url` is the job's page on the company's own site, found on its careers pages or sitemap by the job's id (`own-links.ts`); the site shows it first and falls back to `apply_url`.
   Where a job hires is kept as the company wrote it (`location_text`) and as read from it: `anywhere`, `countries` (ISO codes) and `regions`.
   `salary_usd_year_max` and `pay_sort` hold yearly pay in US dollars for the pay filter and sort.
   `search` is a full-text index of title, company, location and description, computed by Postgres.
@@ -158,7 +159,7 @@ No duplicates:
 - Jobs nobody could tell apart (same company, title, location and pay) are shown once.
 - Jobs Wellfound lists as remote that the board doesn't mark are shown with Wellfound's wording. We Work Remotely's region labels aren't trusted for this.
 
-- Look up the missing website, logo and description of every company: `npm run details -w backend`. Slow on purpose (it pauses during imports), and safe to stop and run again.
+- Look up the missing website, logo and description of every company, and its jobs' pages on its own site: `npm run details -w backend`. Slow on purpose (it pauses during imports), and safe to stop and run again.
 - Find boards for newly listed companies: `npm run resolve-wellfound -w backend` (add `-- --recheck` to check every company again). Imports also do this.
 - Read Wellfound now, whatever its schedule: `npm run import -w backend -- --wellfound`.
 - If a site changes its pages or refuses requests, the import keeps its last listing and says why.

@@ -56,7 +56,7 @@ export const OTHER_SYSTEMS: [string, RegExp][] = [
   ["recruitcrm", /recruitcrm\.io/i], ["manatal", /careers-page\.com/i],
 ];
 
-const CAREERS_LINK = /career|jobs?\b|join[- ]?us|hiring|work[- ]with[- ]us|vacanc|openings|positions|karriere|stellen|empleo|carreira|vagas/i;
+export const CAREERS_LINK = /career|jobs?\b|join[- ]?us|hiring|work[- ]with[- ]us|vacanc|openings|positions|karriere|stellen|empleo|carreira|vagas/i;
 
 // --- robots.txt --------------------------------------------------------------------------------
 
@@ -99,7 +99,7 @@ export function robotsAllow(rules: Rule[], path: string) {
 
 type Page = { url: string; html: string };
 
-async function getPage(url: string): Promise<Page | null> {
+export async function getPage(url: string): Promise<Page | null> {
   const response = await fetch(url, { headers: { "user-agent": UA, accept: "text/html,*/*" }, redirect: "follow", signal: AbortSignal.timeout(15_000) });
   if (!response.ok) return null;
   const type = response.headers.get("content-type") ?? "";
@@ -107,7 +107,7 @@ async function getPage(url: string): Promise<Page | null> {
   return { url: response.url, html: (await response.text()).slice(0, 2_000_000) };
 }
 
-async function robotsFor(origin: string) {
+export async function robotsFor(origin: string) {
   try {
     const response = await fetch(`${origin}/robots.txt`, { headers: { "user-agent": UA }, redirect: "follow", signal: AbortSignal.timeout(10_000) });
     // A missing robots.txt allows everything; one that refuses us is read as "keep out".

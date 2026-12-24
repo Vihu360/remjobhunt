@@ -9,6 +9,7 @@ import { fillLogos } from "./logos.ts";
 import { lookUpNewCompany } from "./company-info.ts";
 import { fillFounders, fillHiringContacts } from "./people.ts";
 import { fillWebsites } from "./websites.ts";
+import { fillOwnLinks } from "./own-links.ts";
 import { closeDroppedBoards, FAILING_HOURS, markDuplicates, saveBoardFailure, saveBoardJobs, type Origin } from "./save.ts";
 import { fetchNextLeap } from "./nextleap.ts";
 import { fetchRemoteOk } from "./remoteok.ts";
@@ -248,6 +249,7 @@ export async function importJobs(log: (line: string) => void = () => {}, { force
     await fillLogos(400, log).catch((error) => log(`  Logos failed: ${String((error as Error).message ?? error)}`));
     await fillDescriptions(300, log).catch((error) => log(`  Company descriptions failed: ${String((error as Error).message ?? error)}`));
     await fillWebsites(200, log).catch((error) => log(`  Websites failed: ${String((error as Error).message ?? error)}`));
+    await fillOwnLinks(500, log).catch((error) => log(`  Apply links failed: ${String((error as Error).message ?? error)}`));
     await fillFounders(400, log).catch((error) => log(`  Founders failed: ${String((error as Error).message ?? error)}`));
     await fillHiringContacts(log).catch((error) => log(`  Hiring contacts failed: ${String((error as Error).message ?? error)}`));
 

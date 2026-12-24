@@ -88,6 +88,8 @@ model Company {
   websiteCheckedAt     DateTime? @map("website_checked_at") @db.Timestamptz
   /// When we last looked for founders: each company is looked up once, then again after a month.
   foundersCheckedAt    DateTime? @map("founders_checked_at") @db.Timestamptz
+  /// When its website was last searched for its jobs' own pages (jobs.company_apply_url).
+  jobLinksCheckedAt    DateTime? @map("job_links_checked_at") @db.Timestamptz
   createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -308,8 +310,10 @@ model Job {
   internship     Boolean  @default(false)
   /// Fewest years of experience asked for, read from the title and description. 0: none needed. Null: not stated.
   experienceYears Int?    @map("experience_years") @db.SmallInt
-  /// The company's own application page. Always https.
+  /// The application page its board gives, often on the hiring system. Always https.
   applyUrl       String   @map("apply_url")
+  /// The job's page on the company's own website, found there by the job's id. Shown before applyUrl. Imports leave it alone.
+  companyApplyUrl String? @map("company_apply_url")
   /// Plain text: one paragraph, or "• item", per line.
   description    String   @default("")
 
