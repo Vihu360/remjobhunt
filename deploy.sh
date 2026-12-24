@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Deploys the backend on the server with no downtime (blue-green):
-#   ./deploy.sh            pull the latest code, back up the database, start the new version next to
-#                          the live one, and switch to it once it answers
+#   ./deploy.sh            pull the latest code, start the new version next to the live one, and
+#                          switch to it once it answers. Backs up the database first if it's about to change
+#   ./deploy.sh --backup   the same, always with a backup
 #   ./deploy.sh rollback   switch back to the version that was live before (code only, not the database)
 #
 # The API runs as api-blue or api-green, and nginx (the `proxy` service) sends every request to the
@@ -15,8 +16,8 @@ cd "$(dirname "$(readlink -f "$0")")"
 
 BACKUPS=${HOME:?HOME is not set}/remjobhunt-backups
 KEEP_BACKUPS=${KEEP_BACKUPS:-2}
-# Free space needed to start, and to go on after the backup, in MB.
-MIN_FREE_START=1500
+# Free space needed for a backup, and to build, in MB.
+MIN_FREE_BACKUP=1500
 MIN_FREE_BUILD=700
 LIVE_DIR=deploy/live
 LIVE_FILE=$LIVE_DIR/live.conf
@@ -93,7 +94,7 @@ backup() {
   mkdir -p "$BACKUPS"
   chmod 700 "$BACKUPS"
   free=$(free_mb "$BACKUPS")
-  [ "$free" -ge "$MIN_FREE_START" ] || die "only $free MB free, and a backup needs $MIN_FREE_START MB. Nothing was changed."
+  [ "$free" -ge "$MIN_FREE_BACKUP" ] || die "only $free MB free, and a backup needs $MIN_FREE_BACKUP MB. Nothing was changed."
   # One name for an unfinished backup, so one that was cut off is written over by the next.
   partial=$BACKUPS/unfinished.part
   file=$BACKUPS/remjobhunt-$(date +%Y%m%d-%H%M%S)-$(git rev-parse --short HEAD).dump
@@ -110,19 +111,30 @@ backup() {
     echo "Removing old backup $old"
     rm -f "$HOME/remjobhunt-backups/$old"
   done < <(find "$BACKUPS" -maxdepth 1 -type f -name 'remjobhunt-*.dump' -printf '%f\n' | sort -r | tail -n "+$((KEEP_BACKUPS + 1))")
+}
 
-  free=$(free_mb "$BACKUPS")
-  [ "$free" -ge "$MIN_FREE_BUILD" ] || die "only $free MB left after the backup, too little to build. The live version wasn't touched."
+# Migrations in the code that the database hasn't had yet. All of them when it can't say.
+new_migrations() {
+  local applied
+  applied=$(docker exec "$(running db)" psql -U remotejobs -d remotejobs -Atc "select migration_name from _prisma_migrations where finished_at is not null" 2>/dev/null) || applied=
+  find backend/prisma/migrations -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | grep -vxF -f <(printf '%s\n' "${applied:-none}") || true
 }
 
 deploy() {
-  local old new old_id search
+  local old new old_id search migrations free
   [ -n "$(running db)" ] || die "the database isn't running: docker compose -f docker-compose.prod.yml up -d db"
   old=$(live)
   new=$(other "${old:-api-green}")
 
-  say "Backing up the database"
-  backup
+  migrations=$(new_migrations)
+  if [ -n "$migrations" ] || [ "${1:-}" = --backup ]; then
+    say "Backing up the database${migrations:+, which these will change: ${migrations//$'\n'/, }}"
+    backup
+  else
+    say "No database changes, so no backup (./deploy.sh --backup takes one)"
+  fi
+  free=$(free_mb .)
+  [ "$free" -ge "$MIN_FREE_BUILD" ] || die "only $free MB free, too little to build. The live version wasn't touched."
 
   say "Building $new"
   dc build "$new" || die "the build failed. The live version wasn't touched."
@@ -180,14 +192,14 @@ lock() {
 }
 
 case "${1:-}" in
-  "")
+  ""|--backup)
     lock
     say "Pulling the latest code"
     git pull --ff-only || die "couldn't pull. Nothing was changed."
     # Go on with the script as just pulled; it keeps the lock.
-    exec bash ./deploy.sh --pulled
+    exec bash ./deploy.sh --pulled "${1:-}"
     ;;
-  --pulled) deploy ;;
+  --pulled) deploy "${2:-}" ;;
   rollback) lock; rollback ;;
-  *) sed -n '2,5s/^# \{0,1\}//p' "$0"; exit 2 ;;
+  *) sed -n '2,6s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac
