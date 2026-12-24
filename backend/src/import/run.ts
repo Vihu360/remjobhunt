@@ -16,8 +16,11 @@ import { fetchWellfound } from "./wellfound.ts";
 import { fetchWeWorkRemotely } from "./weworkremotely.ts";
 import { fetchYCombinator, ycWorkplace } from "./ycombinator.ts";
 
-/** The longest an import spends on Workday boards. */
+/** The longest an import spends on one hiring system's boards. Those left keep their jobs and go first next time. */
+const LANE_MINUTES = 45;
 const WORKDAY_MINUTES = 25;
+/** Boards read at once on one hiring system. */
+const LANE_READERS = 4;
 
 const key = (board: Board) => `${board.ats}:${board.token}`;
 
@@ -198,17 +201,15 @@ export async function importJobs(log: (line: string) => void = () => {}, { force
     }
 
     // The boards read longest ago go first, so an import cut off by a restart carries on where it stopped.
-    // Workday allows few requests, so its boards have their own lane, for at most WORKDAY_MINUTES: the
-    // rest keep their jobs and go first next time.
+    // Each hiring system has its own lane: one that makes us wait (Workable, Workday) can't hold up the others.
     const readAt = new Map((await prisma.board.findMany({ select: { ats: true, token: true, lastCheckedAt: true } })).map((b) => [`${b.ats}:${b.token}`, b.lastCheckedAt?.getTime() ?? 0]));
     const oldest = [...plan].sort(([a], [b]) => (readAt.get(a) ?? 0) - (readAt.get(b) ?? 0)).map(([, planned]) => planned);
-    const workday = oldest.filter((p) => p.board.ats === "workday");
-    const queue = oldest.filter((p) => p.board.ats !== "workday");
+    const lanes = Map.groupBy(oldest, (p) => p.board.ats);
     let ok = 0;
     let failed = 0;
     let changed = 0;
     let closed = 0;
-    async function worker(queue: Planned[], until = Infinity) {
+    async function worker(queue: Planned[], until: number) {
       for (let entry = queue.shift(); entry && Date.now() < until; entry = queue.shift()) {
         try {
           const jobs = entry.shown ?? await boardJobs(entry);
@@ -235,9 +236,12 @@ export async function importJobs(log: (line: string) => void = () => {}, { force
     }
     const counts = Map.groupBy(plan.values(), (p) => p.origin);
     log(`  Reading ${plan.size} boards: ${[...counts].map(([origin, list]) => `${list.length} ${origin === "curated" ? "on our list" : `found through ${origin}`}`).join(", ")}…`);
-    // Each hiring system gets a share: four hosts, each answering a few requests at a time.
-    const workdayUntil = Date.now() + WORKDAY_MINUTES * 60_000;
-    await Promise.all([...Array.from({ length: 16 }, () => worker(queue)), ...Array.from({ length: 4 }, () => worker(workday, workdayUntil))]);
+    const started = Date.now();
+    await Promise.all([...lanes].map(async ([ats, lane]) => {
+      const until = started + (ats === "workday" ? WORKDAY_MINUTES : LANE_MINUTES) * 60_000;
+      await Promise.all(Array.from({ length: LANE_READERS }, () => worker(lane, until)));
+      if (lane.length) log(`  ${ats}: out of time, ${lane.length} boards left for the next import`);
+    }));
     closed += await closeDroppedBoards([...plan.values()].map((p) => p.board));
     const duplicates = await markDuplicates();
     if (duplicates) log(`  ${duplicates} open jobs hidden as duplicates of another listing of the same job`);

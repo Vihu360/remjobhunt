@@ -1,7 +1,7 @@
 import type { Workplace } from "../jobs.ts";
 import type { BoardJob, KnownJobs } from "./ats.ts";
 import type { Ats } from "./companies.ts";
-import { clip, getJson, httpsOnly, postedDate, READ_DAYS, salary, USER_AGENT, workplaceOf } from "./http.ts";
+import { LongWait, clip, getJson, httpsOnly, postedDate, READ_DAYS, salary, USER_AGENT, workplaceOf } from "./http.ts";
 import { decodeEntities, guessCategory, htmlToLines } from "./text.ts";
 import { parsePay } from "./wellfound.ts";
 
@@ -205,12 +205,15 @@ export async function workdayName(token: string) {
 
 const WORKABLE_PLACE: Record<string, Workplace> = { remote: "remote", hybrid: "hybrid", on_site: "onsite" };
 
+/** Workable limits its newer API by the day, for all companies at once: when it says to wait, it isn't asked until then. */
+let workableRestsUntil = 0;
+
 async function readWorkable(token: string, base: Base): Promise<BoardJob[]> {
   const account = encodeURIComponent(token);
   const data = (await getJson(`https://apply.workable.com/api/v1/widget/accounts/${account}?details=true`)) as { name?: string; jobs?: any[] };
   // The newer API says remote, hybrid or on-site; the widget only says remote or not.
   const workplaces = new Map<string, Workplace>();
-  try {
+  if (Date.now() >= workableRestsUntil) try {
     let next: string | undefined;
     do {
       const page = (await getJson(`https://apply.workable.com/api/v3/accounts/${account}/jobs`, {
@@ -219,8 +222,9 @@ async function readWorkable(token: string, base: Base): Promise<BoardJob[]> {
       for (const r of page.results ?? []) if (WORKABLE_PLACE[r.workplace]) workplaces.set(r.shortcode, WORKABLE_PLACE[r.workplace]);
       next = page.nextPage;
     } while (next);
-  } catch {
+  } catch (error) {
     // The widget's remote flag will do.
+    if (error instanceof LongWait) workableRestsUntil = error.until;
   }
   return (data.jobs ?? []).flatMap((job): BoardJob[] => {
     const postedAt = postedDate(job.published_on ?? job.created_at);

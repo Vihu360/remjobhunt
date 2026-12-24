@@ -5,6 +5,15 @@ import { REMOTE } from "./text.ts";
 
 export const USER_AGENT = "RemotejobsImporter/0.1";
 
+/** A 429 that asks for a longer wait than a request is worth: `until` is when the server takes requests again. */
+export class LongWait extends Error {
+  until: number;
+  constructor(url: string, seconds: number) {
+    super(`429 Too Many Requests, asked to wait ${Math.ceil(seconds / 60)} minutes, from ${url}`);
+    this.until = Date.now() + seconds * 1000;
+  }
+}
+
 /** GET (or POST `body` as JSON) and parse the answer, retrying server errors and 429s. A non-JSON answer means no board. */
 export async function getJson(url: string, body?: unknown): Promise<unknown> {
   for (let attempt = 1; ; attempt++) {
@@ -21,9 +30,13 @@ export async function getJson(url: string, body?: unknown): Promise<unknown> {
         if (!response.headers.get("content-type")?.includes("json")) throw new Error(`200 Not a job board: ${url}`);
         return await response.json();
       }
-      // Too many requests: wait as long as the server asks (up to a minute), then try again.
+      // Too many requests: wait as long as the server asks, then try again. Asked for more than a minute, give up now.
       const limited = response.status === 429;
-      if (limited) wait = Math.min(60_000, (Number(response.headers.get("retry-after")) || attempt * 10) * 1000);
+      if (limited) {
+        const seconds = Number(response.headers.get("retry-after")) || attempt * 10;
+        if (seconds > 60) throw new LongWait(url, seconds);
+        wait = seconds * 1000;
+      }
       // Other 4xx means the board is gone or renamed: retrying won't help.
       if ((response.status < 500 && !limited) || attempt === 3) throw new Error(`${response.status} ${response.statusText} from ${url}`);
     } catch (error) {
