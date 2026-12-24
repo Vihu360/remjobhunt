@@ -8,6 +8,7 @@ import { prisma, seedPlaces } from "./db.ts";
 import { COMPANY_SORTS, getCompany, listCompanies } from "./companies.ts";
 import { COUNTRIES } from "./geo.ts";
 import { discoverAtsList } from "./import/ats-list.ts";
+import { cleanUpDaily } from "./import/cleanup.ts";
 import { DISCOVERABLE, discoverBoards } from "./import/commoncrawl.ts";
 import { discoverHackerNews } from "./import/hackernews.ts";
 import { discoverHimalayas } from "./import/himalayas.ts";
@@ -308,6 +309,8 @@ if (DISCOVER_EVERY_DAYS > 0) {
   setTimeout(discover, 10 * 60_000);
   setInterval(discover, 24 * 3_600_000);
 }
+
+await cleanUpDaily();
 
 const open = await prisma.job.count({ where: shown() });
 app.listen(PORT, (error) => {

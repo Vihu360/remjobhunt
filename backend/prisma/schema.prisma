@@ -1,5 +1,5 @@
 // Remote jobs: companies, their hiring-system boards, and the jobs read from them.
-// An import never deletes a job: one its board stops listing gets closedAt.
+// An import never deletes a job: one its board stops listing gets closedAt, and is deleted at the end of the day.
 //
 // Some of the database is written as SQL in the migrations, because this file can't say it:
 // the jobs.search column (a tsvector computed by Postgres), GIN indexes on the
@@ -381,6 +381,7 @@ model Job {
   @@index([regions(ops: ArrayOps)], type: Gin, map: "jobs_regions", where: raw("closed_at IS NULL"))
   @@index([search], type: Gin, map: "jobs_search", where: raw("closed_at IS NULL"))
   @@index([boardId], map: "jobs_board")
+  @@index([duplicateOfId], map: "jobs_duplicate_of", where: raw("duplicate_of IS NOT NULL"))
   @@map("jobs")
 }
 

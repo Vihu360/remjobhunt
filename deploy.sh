@@ -165,6 +165,8 @@ deploy() {
     echo "Restarted the board search: $search"
   fi
   docker image prune -f --filter label=com.docker.compose.project=remjobhunt >/dev/null
+  # Some 900 MB a build, on a small disk. The next build takes about a minute longer without it.
+  docker builder prune -af >/dev/null || true
 
   say "Live: $new, $(git log --oneline -1)"
   df -h . | tail -1
