@@ -17,6 +17,7 @@ import { discoverWorkingNomads } from "./import/workingnomads.ts";
 import { importJobs } from "./import/run.ts";
 import { BadCursor, CATEGORIES, countriesWithJobs, EXPERIENCE, getJob, jobsById, POSTED_WITHIN, searchJobs, shown, sitemapJobs, sitemapSummary, summary, type Experience, type PostedWithin } from "./jobs.ts";
 import { insight, report } from "./insights.ts";
+import { cityPlace, countryPlace, places } from "./places.ts";
 import { premiumGate } from "./premium.ts";
 import { addSubscriber } from "./subscribers.ts";
 
@@ -46,6 +47,8 @@ const jobQuery = z.object({
   /** Countries the person could work from, comma-separated ISO codes: "DE,PL". */
   country: z.string().transform((v) => [...new Set(v.toUpperCase().split(",").map((c) => c.trim()).filter(Boolean))])
     .pipe(z.array(z.string().refine((c) => COUNTRY_CODES.has(c), "Unknown country code")).max(50)).optional(),
+  /** One city: its country's code and its slug, "GB-london". */
+  city: z.string().regex(/^[A-Z]{2}-[a-z0-9-]{1,80}$/).optional(),
   anywhere: flag.optional(),
   /** Lowest top of the yearly pay range, in US dollars. */
   minPay: z.coerce.number().int().min(0).max(10_000_000).optional(),
@@ -140,6 +143,31 @@ app.get("/api/companies/:slug", async (req, res) => {
 /** Every country, with how many open jobs someone living there can apply for. */
 app.get("/api/countries", async (_req, res) => {
   res.json({ countries: await countriesWithJobs() });
+});
+
+/** Continents, countries and cities with jobs, each with how many jobs and companies. */
+app.get("/api/places", async (_req, res) => {
+  res.json(await places());
+});
+
+/** One country, by its slug: its cities and the companies hiring there. */
+app.get("/api/places/:country", async (req, res) => {
+  const place = await countryPlace(req.params.country);
+  if (!place) {
+    res.status(404).json({ error: "No jobs there right now." });
+    return;
+  }
+  res.json(place);
+});
+
+/** One city of a country, with the companies hiring there. */
+app.get("/api/places/:country/:city", async (req, res) => {
+  const place = await cityPlace(req.params.country, req.params.city);
+  if (!place) {
+    res.status(404).json({ error: "No jobs there right now." });
+    return;
+  }
+  res.json(place);
 });
 
 /** Remote jobs in numbers: by type of work, country and experience, with typical pay. */

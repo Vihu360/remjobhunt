@@ -60,13 +60,15 @@ const toInsight = (row: Row): Insight => ({
   jobs: row.jobs, companies: row.companies, anywhere: row.anywhere, paid: row.paid, pay: payOf(row.pay_jobs, row.pay),
 });
 
+/** Forgets the answers, for tests. */
+export const clearCached = () => cache.clear();
 /** Each answer for half an hour: the numbers barely move between imports, and the pages are read by crawlers. */
 const TTL_MS = 30 * 60_000;
 const cache = new Map<string, { at: number; value: Promise<unknown> }>();
-function cached<T>(key: string, read: () => Promise<T>): Promise<T> {
+export function cached<T>(key: string, read: () => Promise<T>): Promise<T> {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.value as Promise<T>;
-  if (cache.size >= 200) cache.clear();
+  if (cache.size >= 1000) cache.clear();
   const value = read();
   // A failed read isn't kept.
   value.catch(() => cache.delete(key));

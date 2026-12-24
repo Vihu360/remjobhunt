@@ -46,6 +46,21 @@ export function regionsOf(code: string): Region[] {
   return (Object.keys(MEMBERS) as Region[]).filter((region) => MEMBERS[region].includes(code));
 }
 
+export const CONTINENTS = { europe: "Europe", asia: "Asia", africa: "Africa", "north-america": "North America", "south-america": "South America", oceania: "Oceania" } as const;
+export type Continent = keyof typeof CONTINENTS;
+
+const SOUTH_AMERICA = list("AR BO BR CL CO EC FK GF GY PE PY SR UY VE");
+/** The one continent a country is counted in: the Middle East in Asia, Central America and the Caribbean in North America. */
+export function continentOf(code: string): Continent | null {
+  const within = (countries: string[], others: string) => countries.includes(code) || others.split(" ").includes(code);
+  if (within(EUROPE, "AX SJ")) return "europe";
+  if (within(AFRICA, "EH RE SH YT")) return "africa";
+  if (within([...ASIA, ...MIDDLE_EAST], "KP CC CX")) return "asia";
+  if (within(OCEANIA, "AS CK GU MP NC NF NU PF PN TK WF")) return "oceania";
+  if (SOUTH_AMERICA.includes(code)) return "south-america";
+  return within([...NORTH_AMERICA, ...LATIN_AMERICA], "AG AI AW BL BM BQ CW DM GD GL GP KN KY LC MF MQ MS PM SX TC VC VG VI") ? "north-america" : null;
+}
+
 const names = new Intl.DisplayNames(["en"], { type: "region" });
 // Codes the runtime names that are not ISO 3166 countries, or duplicate one (FX is France, UK is GB).
 // Codes the browser names that aren't current countries: reserved codes, and withdrawn ones
@@ -141,6 +156,11 @@ function norm(text: string) {
   return ` ${text.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
 }
 
+// Georgia the country, by its cities. "Atlanta, Georgia" and "Macon, Georgia" are in the US state.
+const IN_GEORGIA = /\b(tbilisi|batumi|kutaisi|rustavi|poti|zugdidi|gori)\b/i;
+const CITY_THEN_GEORGIA = /\p{L}{3,}[^,;/|]*,\s*georgia\b/iu;
+const NO_CITY_BEFORE = /\b(remote|hybrid|on-?site|anywhere|worldwide)\s*,\s*georgia\b/i;
+
 export interface Place {
   /** No country or region limit. */
   anywhere: boolean;
@@ -153,6 +173,7 @@ export function parseLocation(text: string): Place {
   const countries = new Set<string>();
   const regions = new Set<Region>();
   const ambiguous = new Set<string>();
+  let georgia = false;
 
   for (const part of text.split(/[;/|•]|\bor\b|\band\b|\n/i)) {
     const words = norm(part);
@@ -160,7 +181,10 @@ export function parseLocation(text: string): Place {
 
     // US states named after other places would otherwise read as those countries.
     const forCountries = words.replace(/ new (mexico|jersey) /g, " ");
-    for (const [name, code] of nameToCode) if (forCountries.includes(name)) countries.add(code);
+    for (const [name, code] of nameToCode) if (forCountries.includes(name)) {
+      if (code === "GE") georgia = true;
+      else countries.add(code);
+    }
     for (const [city, code] of Object.entries(CITIES)) if (words.includes(norm(city))) countries.add(code);
     for (const [pattern, region] of REGION_WORDS) if (pattern.test(words)) regions.add(region);
 
@@ -175,6 +199,11 @@ export function parseLocation(text: string): Place {
     }
     if (US_STATE_NAMES.some((state) => words.includes(` ${state} `)) || US_PLACES.test(words)) countries.add("US");
     if (CA_PROVINCE_NAMES.some((province) => words.includes(` ${province} `))) countries.add("CA");
+  }
+
+  // The state next to US places or after a city that isn't the country's; on its own it is read as the country.
+  if (georgia && (IN_GEORGIA.test(text) || !countries.has("US"))) {
+    countries.add(!IN_GEORGIA.test(text) && CITY_THEN_GEORGIA.test(text) && !NO_CITY_BEFORE.test(text) ? "US" : "GE");
   }
 
   // Next to other US places, "VA" is Virginia. On its own it is read as the country.
@@ -256,4 +285,57 @@ export function citiesOf(text: string): string[] {
     });
   }
   return [...cities.values()];
+}
+
+/** Other spellings of a city, to the one it's listed under. */
+const SAME_CITY: Record<string, string> = {
+  munchen: "Munich", muenchen: "Munich", koln: "Cologne", koeln: "Cologne", nurnberg: "Nuremberg", nuernberg: "Nuremberg", hannover: "Hanover",
+  duesseldorf: "Düsseldorf", "frankfurt am main": "Frankfurt", goteborg: "Gothenburg", kobenhavn: "Copenhagen", wien: "Vienna", zuerich: "Zürich",
+  geneve: "Geneva", milano: "Milan", roma: "Rome", firenze: "Florence", torino: "Turin", napoli: "Naples", venezia: "Venice", lisboa: "Lisbon",
+  sevilla: "Seville", warszawa: "Warsaw", cracow: "Krakow", praha: "Prague", bruxelles: "Brussels", brussel: "Brussels", antwerpen: "Antwerp",
+  gent: "Ghent", "den haag": "The Hague", bucuresti: "Bucharest", beograd: "Belgrade", kiev: "Kyiv", bangalore: "Bengaluru", gurgaon: "Gurugram",
+  "new delhi": "Delhi", bombay: "Mumbai", "ciudad de mexico": "Mexico City", cdmx: "Mexico City", "ho chi minh": "Ho Chi Minh City", hcmc: "Ho Chi Minh City",
+  "ciudad de": "Mexico City", "tel aviv yafo": "Tel Aviv", "pune city": "Pune", "mt pleasant": "Mount Pleasant", "saint petersburg": "St. Petersburg",
+  "saint louis": "St. Louis", "st louis": "St. Louis", "saint paul": "St. Paul", "st paul": "St. Paul",
+};
+
+/** Stand where a city would, but aren't one. */
+const NO_CITY = /^((east|west) coast|nederland)$/;
+
+// Letters that don't come apart into a plain one and its accent.
+const PLAIN: Record<string, string> = { ø: "o", ł: "l", đ: "d", ß: "ss", æ: "ae", œ: "oe", ı: "i" };
+const plain = (text: string) => norm(text.toLowerCase().replace(/[øłđßæœı]/g, (c) => PLAIN[c])).trim();
+export const slugOf = (name: string) => plain(name).replace(/ /g, "-");
+
+export interface CityPlace {
+  country: string;
+  slug: string;
+  name: string;
+}
+
+/**
+ * The cities a location names, each with its country: "London; Austin, TX" gives London in GB and Austin in the US.
+ * A city whose country can't be told ("Birmingham") is left out.
+ */
+export function placesOf(text: string): CityPlace[] {
+  const places = new Map<string, CityPlace>();
+  let whole: string[] | undefined;
+  for (const part of text.replace(/\bD\.?C\.?(?=$|[\s,;/|)])/g, "DC").split(/[;/|•·\n]|\s+or\s+/i)) {
+    for (const city of citiesOf(part)) {
+      const words = norm(city).trim();
+      // Where the part names two countries, what stands beside the city says which: "London, Ontario" is in Canada. Other cities there say nothing.
+      const beside = part.split(",").filter((piece) => !norm(piece).includes(` ${words} `) && !(norm(piece).trim() in CITIES));
+      const near = parseLocation(`, ${beside.join(", ")}`).countries.map((code) => (code === "GE" && !IN_GEORGIA.test(part) ? "US" : code));
+      const inPart = parseLocation(part).countries;
+      const known = Object.hasOwn(CITIES, words) ? CITIES[words] : null;
+      // "Bengaluru, IN" and "Berlin, DE" are in India and Germany, not Indiana and Delaware.
+      const itsCode = known && beside.some((piece) => piece.trim() === known);
+      const country = (inPart.length === 1 ? inPart[0] : itsCode ? known : near.length === 1 ? near[0] : known) ?? ((whole ??= parseLocation(text).countries).length === 1 ? whole[0] : null);
+      if (!country || NO_CITY.test(words)) continue;
+      const name = SAME_CITY[plain(city)] ?? city;
+      const slug = slugOf(name);
+      places.set(`${country} ${slug}`, { country, slug, name });
+    }
+  }
+  return [...places.values()];
 }

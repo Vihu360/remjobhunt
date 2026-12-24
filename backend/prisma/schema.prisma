@@ -33,8 +33,37 @@ model Country {
   name    String
   /// Region codes the country belongs to: DE is in europe and emea.
   regions String[] @default([])
+  cities  City[]
 
   @@map("countries")
+}
+
+/// A city job locations name. The same name in two countries is two cities; in two US states, one.
+model City {
+  id          Int    @id @default(autoincrement())
+  countryCode String @map("country_code")
+  /// "new-york": unique in its country.
+  slug        String
+  name        String
+
+  country Country   @relation(fields: [countryCode], references: [code], onDelete: Cascade)
+  jobs    JobCity[]
+
+  @@unique([countryCode, slug])
+  @@map("cities")
+}
+
+/// A city a job is in, read from its locationText by each import. Many jobs name none.
+model JobCity {
+  jobId  BigInt @map("job_id")
+  cityId Int    @map("city_id")
+
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  city City @relation(fields: [cityId], references: [id], onDelete: Cascade)
+
+  @@id([jobId, cityId])
+  @@index([cityId], map: "job_cities_city")
+  @@map("job_cities")
 }
 
 // Companies and boards ------------------------------------------------------------
@@ -331,6 +360,7 @@ model Job {
   duplicateOf Job?       @relation("Duplicates", fields: [duplicateOfId], references: [id], onDelete: SetNull)
   duplicates  Job[]      @relation("Duplicates")
   savedBy     SavedJob[]
+  cities      JobCity[]
 
   @@unique([boardId, externalId])
   // Lists show open jobs only, newest or best paid first, paged by (sort value, id).

@@ -100,6 +100,8 @@ export interface JobQuery {
   company?: string;
   /** ISO countries: jobs that name one or a region containing one (with `anywhere`, worldwide jobs as well). */
   country?: string[];
+  /** Jobs in one city: its country code and slug, "GB-london". "GB-none": jobs that name the country but none of its cities. */
+  city?: string;
   /** Jobs with no country or region limit: alone, only those; with `country`, those as well. */
   anywhere?: boolean;
   /** Only remote, hybrid or on-site jobs. All of them without it. */
@@ -333,6 +335,14 @@ export function filters(query: JobQuery, search: SearchParts | null) {
   const where = [SHOWN_SQL];
   if (search) where.push(...placeFilters(search));
   if (query.company) where.push(Prisma.sql`j.company_id = (SELECT id FROM companies WHERE slug = ${query.company})`);
+  if (query.city) {
+    const [country, slug] = [query.city.slice(0, 2), query.city.slice(3)];
+    where.push(slug === "none"
+      ? Prisma.sql`j.countries && ${[country]}::text[] AND NOT EXISTS (
+          SELECT 1 FROM job_cities jc JOIN cities ci ON ci.id = jc.city_id WHERE jc.job_id = j.id AND ci.country_code = ${country})`
+      : Prisma.sql`j.id IN (SELECT jc.job_id FROM job_cities jc JOIN cities ci ON ci.id = jc.city_id
+          WHERE ci.country_code = ${country} AND ci.slug = ${slug})`);
+  }
   if (query.country?.length) {
     // Jobs aimed at any of the countries: naming one or a region one is in. Worldwide ones only when asked for too.
     const regions = [...new Set(query.country.flatMap(regionsOf))];

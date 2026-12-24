@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { citiesOf, parseLocation, regionsOf } from "../src/geo.ts";
+import { citiesOf, continentOf, COUNTRIES, parseLocation, placesOf, regionsOf } from "../src/geo.ts";
 
 const cases: [string, { anywhere?: boolean; countries?: string[]; regions?: string[] }][] = [
   ["Remote - US", { countries: ["US"] }],
@@ -85,4 +85,34 @@ test("the cities a location names, without its states, countries and office word
     ["Singapore", []],
   ];
   for (const [text, cities] of places) assert.deepEqual(citiesOf(text), cities, text);
+});
+
+test("Georgia is the US state after a US place or a city that isn't the country's", () => {
+  const places: [string, string[]][] = [
+    ["Atlanta, Georgia", ["US"]], ["Macon, Georgia", ["US"]], ["Macon, Georgia, United States", ["US"]], ["Remote - Georgia, US", ["US"]],
+    ["Texas; Georgia", ["US"]], ["Tbilisi, Georgia", ["GE"]], ["New York; Tbilisi, Georgia", ["GE", "US"]],
+    ["Georgia", ["GE"]], ["Remote, Georgia", ["GE"]], ["Remote, ., Georgia", ["GE"]], ["Germany; Georgia", ["DE", "GE"]],
+  ];
+  for (const [text, countries] of places) assert.deepEqual(parseLocation(text).countries, countries, text);
+});
+
+test("each city with its own country", () => {
+  const cities: [string, string[]][] = [
+    ["London; Austin, TX", ["GB london", "US austin"]], ["London, Ontario", ["CA london"]], ["London, UK", ["GB london"]],
+    ["London, Paris", ["GB london", "FR paris"]], ["Paris, Texas", ["US paris"]], ["Vancouver, WA", ["US vancouver"]],
+    ["Dublin, OH", ["US dublin"]], ["Dublin", ["IE dublin"]], ["München, Germany", ["DE munich"]], ["Munich", ["DE munich"]],
+    ["Bangalore, India - Remote", ["IN bengaluru"]], ["Bengaluru", ["IN bengaluru"]], ["Göteborg, Sweden", ["SE gothenburg"]],
+    ["New York City, NY", ["US new-york"]], ["Washington, D.C", ["US washington-d-c"]], ["Atlanta, Georgia", ["US atlanta"]],
+    ["Hyderabad India", ["IN hyderabad"]],
+    ["Athens, Georgia", ["US athens"]], ["Bengaluru, IN", ["IN bengaluru"]], ["Berlin, DE", ["DE berlin"]], ["Indianapolis, IN", ["US indianapolis"]],
+    ["København, Denmark", ["DK copenhagen"]], ["Wrocław, Poland", ["PL wroclaw"]], ["East Coast, United States", []], ["Birmingham", []], ["Remote - US", []], ["Germany", []], ["Singapore", []],
+  ];
+  for (const [text, want] of cities) assert.deepEqual(placesOf(text).map((c) => `${c.country} ${c.slug}`), want, text);
+});
+
+test("every country people work in is in one continent", () => {
+  assert.deepEqual(["US", "MX", "BR", "GB", "IN", "AE", "EG", "TR", "AU", "PA"].map(continentOf),
+    ["north-america", "north-america", "south-america", "europe", "asia", "asia", "africa", "asia", "oceania", "north-america"]);
+  // Islands where nobody lives or works.
+  assert.deepEqual(COUNTRIES.map((c) => c.code).filter((code) => !continentOf(code)).sort(), ["BV", "GS", "HM", "IO", "TF", "UM"]);
 });

@@ -1,6 +1,6 @@
 import { prisma } from "../db.ts";
 import type { Prisma } from "../generated/prisma/client.ts";
-import { parseLocation } from "../geo.ts";
+import { parseLocation, placesOf, type CityPlace } from "../geo.ts";
 import type { Salary } from "../jobs.ts";
 import type { ImportedJob } from "./ats.ts";
 import type { Board } from "./companies.ts";
@@ -65,10 +65,21 @@ async function inTurn<T>(save: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Cities already in the table, as "GB london": each is only added once. */
+const knownCities = new Set<string>();
+/** Adds cities not seen before. Outside a job save's transaction, and in one order, so two boards naming the same new city don't wait on each other. */
+async function addCities(cities: CityPlace[]) {
+  const fresh = new Map(cities.map((c) => [`${c.country} ${c.slug}`, c]).filter(([key]) => !knownCities.has(key as string)) as [string, CityPlace][]);
+  if (!fresh.size) return;
+  const rows = [...fresh].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, city]) => ({ countryCode: city.country, slug: city.slug, name: city.name }));
+  await prisma.city.createMany({ data: rows, skipDuplicates: true });
+  for (const key of fresh.keys()) knownCities.add(key);
+}
+
 /** A board read that worked: its jobs are saved and the ones it no longer lists are closed. */
 export async function saveBoardJobs(board: Board, origin: Origin, jobs: ImportedJob[]) {
   const prefix = `${board.ats}-${encodeURIComponent(board.token)}-`;
-  return inTurn(() => {
+  return inTurn(async () => {
     // Read from the texts before the transaction: on a large board this takes a while, and would hold a connection.
     const rows = [...new Map(jobs.map((job) => [job.id, fitPay(job)])).values()].map((job) => {
       const place = parseLocation(job.hiresIn);
@@ -101,6 +112,8 @@ export async function saveBoardJobs(board: Board, origin: Origin, jobs: Imported
         posted_at: job.postedAt,
       };
     });
+    const links = rows.flatMap((r) => placesOf(r.location_text).map((city) => ({ external_id: r.external_id, ...city })));
+    await addCities(links);
     return prisma.$transaction(async (tx) => {
       const row = await ensureBoard(tx, board, origin);
       // A logo given with the jobs is the company's, unless it has one already.
@@ -154,6 +167,22 @@ export async function saveBoardJobs(board: Board, origin: Origin, jobs: Imported
                 excluded.salary_period, excluded.posted_at, excluded.internship, excluded.experience_years)`;
       }
 
+      // Each job's cities, as its location names them now. Only what changed is written.
+      if (rows.length) {
+        await tx.$executeRaw`
+          WITH want AS (
+            SELECT j.id AS job_id, c.id AS city_id
+            FROM jsonb_to_recordset(${JSON.stringify(links)}::jsonb) AS l(external_id text, country text, slug text)
+              JOIN jobs j ON j.board_id = ${row.id} AND j.external_id = l.external_id
+              JOIN cities c ON c.country_code = l.country AND c.slug = l.slug
+          ), gone AS (
+            DELETE FROM job_cities jc USING jobs j
+            WHERE j.id = jc.job_id AND j.board_id = ${row.id} AND j.closed_at IS NULL
+              AND NOT EXISTS (SELECT 1 FROM want w WHERE w.job_id = jc.job_id AND w.city_id = jc.city_id)
+          )
+          INSERT INTO job_cities (job_id, city_id) SELECT job_id, city_id FROM want ON CONFLICT DO NOTHING`;
+      }
+
       const closed = await tx.job.updateMany({
         where: { boardId: row.id, closedAt: null, externalId: { notIn: rows.map((r) => r.external_id) } },
         data: { closedAt: new Date() },
@@ -198,9 +227,18 @@ export async function closeDroppedBoards(keep: Board[]) {
 }
 
 /**
+ * Apply links on a hiring system or job site (Postgres regex, any case). Any other link is on the
+ * company's own site, such as acme.com/careers/123, and is preferred. Exported for tests.
+ */
+export const HIRING_SYSTEM_LINK = "^https?://([^/?#]+[.])?(greenhouse[.]io|ashbyhq[.]com|lever[.]co|bamboohr[.]com|myworkdayjobs[.]com|myworkdaysite[.]com"
+  + "|workable[.]com|smartrecruiters[.]com|personio[.](de|com)|recruitee[.]com|breezy[.]hr|rippling[.]com|gem[.]com|teamtailor[.]com|pinpointhq[.]com"
+  + "|oraclecloud[.]com|keka[.]com|zohorecruit[.][a-z.]+|ycombinator[.]com)([:/?#]|$)";
+
+/**
  * Hides open jobs that are the same role: same company, title (ignoring case and punctuation),
- * city and workplace, whatever the pay. The fullest one is shown (with pay, then with a
- * description, then the newest); the others point to it. Recomputed after each import, across all
+ * city and workplace, whatever the pay. One that applies on the company's own site is shown first,
+ * a hiring system's link being the fallback; then the fullest (with pay, then with a description,
+ * then the newest); the others point to it. Recomputed after each import, across all
  * boards, so it also catches a company's role on two systems. Returns how many open jobs are hidden.
  */
 export async function markDuplicates() {
@@ -213,7 +251,7 @@ export async function markDuplicates() {
             -- The city: the location's first part, without "Remote", "Hybrid" or "On-site".
             lower(btrim(split_part(regexp_replace(location_text, '\\m(remote|hybrid|on-?site)\\M[[:space:],:;()-]*', '', 'gi'), ',', 1))),
             workplace
-          ORDER BY (salary_min IS NOT NULL) DESC, (description <> '') DESC, posted_at DESC, id
+          ORDER BY (apply_url ~* ${HIRING_SYSTEM_LINK}::text), (salary_min IS NOT NULL) DESC, (description <> '') DESC, posted_at DESC, id
         ) AS keep
         FROM jobs WHERE closed_at IS NULL
       )
