@@ -11,7 +11,7 @@ const title = `Open Startup and Remote Jobs · ${SITE_NAME}`;
 
 /**
  * Searches, filters and later pages are left out of search engines: they repeat the jobs in endless
- * combinations. Crawlers still follow their links to each job, and the pages under /remote-jobs/ cover the markets.
+ * combinations. robots.txt closes them too: crawlers find each job in the sitemap, and the pages under /remote-jobs/ cover the markets.
  */
 export async function generateMetadata({ searchParams }: PageProps<"/jobs">): Promise<Metadata> {
   const filtered = Object.keys(await searchParams).length > 0;
