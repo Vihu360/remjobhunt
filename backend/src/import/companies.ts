@@ -46,8 +46,29 @@ const INDIA: Board[] = [
   }),
 ];
 
+/**
+ * Startups and scaleups on Workday, found on Failory on 2026-12-26 through their own websites. Named here
+ * because a Workday board often gives only its own short name, like "recar" for Slate Auto.
+ */
+const WORKDAY: Record<string, string> = {
+  ApplyBoard: "applyboard.wd3/ApplyBoardNH", "Arctic Wolf": "arcticwolf.wd1/External", AutoStore: "autostore.wd3/autostore",
+  Availity: "availity.wd1/Availity_Careers_India", Avant: "avant.wd503/External_Careers", "Axiom Space": "axiomspace.wd5/External_Career_Site",
+  BetMGM: "betmgminc.wd5/BetMGM", "Boston Dynamics": "bostondynamics.wd1/Boston_Dynamics", BrowserStack: "browserstack.wd3/External",
+  Carbon: "carbon.wd504/carboncareers", "Cityblock Health": "cityblockhealth.wd1/CityblockExternalCareerSite",
+  "Devoted Health": "devoted.wd1/Devoted", FNZ: "fnz.wd3/fnz_careers", Genesys: "genesys.wd1/Genesys", Inari: "inari.wd108/Inari_Careers",
+  Infobip: "infobip.wd3/InfobipCareers", insightsoftware: "magnitudesoftware.wd1/External",
+  "Latitude Financial Services": "latitudefinancial.wd3/careers", Lytx: "lytx.wd1/Lytx", Marigold: "campaignmonitor.wd5/marigold",
+  "Meow Wolf": "meowwolf.wd1/MeowWolf", ModMed: "modmed.wd501/ModMed12", Pax8: "pax8inc.wd12/Pax8Careers",
+  Relativity: "kcura.wd1/External_Career_Site", ReliaQuest: "reliaquest.wd5/ReliaQuest_Careers", SiFive: "sifive.wd1/sifivecareers",
+  "Slate Auto": "recar.wd108/SLATEcareers", Syniverse: "syniverse.wd1/SyniverseCareers", Tealium: "tealium.wd1/Careers",
+  TeamSystem: "teamsystem.wd103/TeamSystem", "The Access Group": "theaccessgroup.wd103/Access_Group_External_Careers",
+  Uniphore: "uniphore.wd503/Uniphore", "Wood Mackenzie": "woodmac.wd3/woodmaccareers", "WP Engine": "wpengine.wd1/WP_Engine",
+  "X-energy": "xenergy.wd5/X-energyUS", Yanolja: "yanolja.wd102/External_Yanolja",
+};
+
 export const BOARDS: Board[] = [
   ...INDIA,
+  ...Object.entries(WORKDAY).map(([name, token]): Board => ({ name, ats: "workday", token })),
   g("Airtable", "airtable"), g("Anthropic", "anthropic"), g("Bitwarden", "bitwarden"), g("Calendly", "calendly"),
   g("CircleCI", "circleci"), g("Cloudflare", "cloudflare"), g("Cockroach Labs", "cockroachlabs"), g("Coinbase", "coinbase"),
   g("Consensys", "consensys"), g("Databricks", "databricks"), g("Datadog", "datadog"), g("Discord", "discord"),
