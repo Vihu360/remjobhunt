@@ -10,8 +10,8 @@ import { pageLinks, robotsAllow, robotsFor } from "./site-pages.ts";
  * company's own website. Its homepage and careers page often link to (or embed) its board on a
  * hiring system we read, under a name we couldn't guess, or on a system the name search doesn't try.
  *
- * Only the company's own site is read: its robots.txt is respected, and at most three pages a
- * company (homepage and up to two careers pages). Boards found are checked like any found board and
+ * Only the company's own site is read: its robots.txt is respected, and at most five pages a
+ * company (homepage, up to two careers pages, and up to two hosts like careers.acme.com). Boards found are checked like any found board and
  * then read by imports. Companies are looked at again after RECHECK_DAYS, except dead ends: a site
  * that's down, keeps robots out or doesn't exist is not tried again unless its website changes.
  *
@@ -96,6 +96,25 @@ export const jobPostingCount = (html: string) =>
 
 export type SiteResult = { outcome: Outcome; ats?: Ats; token?: string; careersUrl?: string; otherSystem?: string; jobPostings?: number };
 
+/**
+ * Careers links to another host of the company's own, like careers.acme.com from www.acme.com: often a
+ * hiring system on the company's own address. Exported for tests.
+ */
+export function ownCareerHosts(links: { url: string; text: string }[], home: string): string[] {
+  const { hostname } = new URL(home);
+  const domain = hostname.replace(/^www\./, "");
+  const origins = links.filter((link) => CAREERS_LINK.test(`${link.url} ${link.text}`)).map((link) => new URL(link.url))
+    .filter((url) => url.protocol === "https:" && url.hostname !== hostname && url.hostname.endsWith(`.${domain}`)).map((url) => url.origin);
+  return [...new Set(origins)];
+}
+
+/** A Teamtailor board on the company's own address: its pages load Teamtailor's scripts and styles. Exported for tests. */
+export function teamtailorOnOwnHost(page: Page): { ats: Ats; token: string } | null {
+  const { hostname } = new URL(page.url);
+  return hostname.split(".").length > 2 && !hostname.startsWith("www.") && /(?:src|href)="https:\/\/[a-z0-9.-]{0,60}teamtailor-cdn\.com\//i.test(page.html)
+    ? { ats: "teamtailor", token: hostname } : null;
+}
+
 /** Looks on one company's website for its board. */
 export async function searchSite(website: string): Promise<SiteResult> {
   let origin: string;
@@ -128,6 +147,12 @@ export async function searchSite(website: string): Promise<SiteResult> {
   const texts = [careerLinks.map((link) => link.url).join(" "), ...pages.map((page) => `${page.url} ${page.html}`)];
   const board = boardOnPages(texts);
   if (board) return { outcome: "board", ...board, careersUrl: careersUrl ?? careerLinks[0]?.url };
+  for (const url of ownCareerHosts(pages.flatMap((page) => pageLinks(page.html, page.url)), home.url).slice(0, 2)) {
+    if (!robotsAllow(await robotsFor(url), "/")) continue;
+    const page = await getPage(url).catch(() => null);
+    const onOwnHost = page && (teamtailorOnOwnHost(page) ?? boardOnPages([`${page.url} ${page.html}`]));
+    if (onOwnHost) return { outcome: "board", ...onOwnHost, careersUrl: page.url };
+  }
   const other = OTHER_SYSTEMS.find(([, pattern]) => texts.some((text) => pattern.test(text)));
   if (other) return { outcome: "other-system", otherSystem: other[0], careersUrl };
   const jobPostings = pages.reduce((sum, page) => sum + jobPostingCount(page.html), 0);

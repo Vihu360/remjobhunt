@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pageLinks, robotsAllow, robotsRules } from "../src/import/site-pages.ts";
-import { boardOnPages, dueForLook, jobPostingCount, OTHER_SYSTEMS } from "../src/import/website-boards.ts";
+import { boardOnPages, dueForLook, jobPostingCount, OTHER_SYSTEMS, ownCareerHosts, teamtailorOnOwnHost } from "../src/import/website-boards.ts";
 
 test("reads the robots.txt rules meant for us, or for every robot", () => {
   const text = "User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nDisallow: /*?\nDisallow: /admin/\nAllow: /admin/careers\n";
@@ -58,4 +58,13 @@ test("scans a page with a huge unbroken block of text quickly", () => {
   pageLinks(huge, "https://acme.com/");
   jobPostingCount(huge);
   assert.ok(performance.now() - started < 2000);
+});
+
+test("finds a Teamtailor board on the company's own address", () => {
+  const links = pageLinks(`<a href="https://careers.acme.com/jobs">Careers</a><a href="https://careers.other.com/">Careers</a><a href="https://shop.acme.com/">Shop</a>`, "https://www.acme.com/");
+  assert.deepEqual(ownCareerHosts(links, "https://www.acme.com/"), ["https://careers.acme.com"]);
+  const html = `<link rel="stylesheet" href="https://assets-aws.teamtailor-cdn.com/assets/careersite.css">`;
+  assert.deepEqual(teamtailorOnOwnHost({ url: "https://careers.acme.com/", html }), { ats: "teamtailor", token: "careers.acme.com" });
+  assert.equal(teamtailorOnOwnHost({ url: "https://careers.acme.com/", html: "<p>Our Teamtailor story</p>" }), null);
+  assert.equal(teamtailorOnOwnHost({ url: "https://www.acme.com/careers", html }), null);
 });
