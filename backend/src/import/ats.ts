@@ -1,6 +1,7 @@
 import type { Job, Workplace } from "../jobs.ts";
 import type { Board } from "./companies.ts";
 import { clip, getJson, greenhouseJson, httpsOnly, PERIODS, postedDate, salary, workplaceOf } from "./http.ts";
+import { readOwnSite } from "./own-site.ts";
 import { MORE_READERS } from "./readers.ts";
 import { decodeEntities, guessCategory, htmlToLines, REMOTE } from "./text.ts";
 import { parsePay } from "./wellfound.ts";
@@ -84,6 +85,7 @@ async function readAnyPost(board: Board, known?: KnownJobs): Promise<BoardJob[]>
   }
 
   if (board.ats === "bamboohr") return readBamboo(board.token, base, known);
+  if (board.ats === "website") return readOwnSite(board.token, base, known);
   const reader = MORE_READERS[board.ats];
   if (reader) return reader(board.token, base, known, board.only);
   // A YC company's jobs come from the Y Combinator listing, not from a board read.

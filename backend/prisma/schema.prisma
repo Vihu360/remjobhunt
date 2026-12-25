@@ -121,6 +121,8 @@ enum Ats {
   zoho
   /// Not a hiring system: a YC company's jobs page, for YC companies whose own board we haven't found.
   ycombinator
+  /// Not a hiring system: a company that lists its jobs only on its own website. The token is its careers page's address.
+  website
 }
 
 enum BoardOrigin {

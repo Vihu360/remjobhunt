@@ -4,7 +4,8 @@ import { SHOWN_SQL } from "../jobs.ts";
 import { websiteOf } from "./about.ts";
 import { HIRING_SYSTEM_LINK } from "./save.ts";
 import { decodeEntities } from "./text.ts";
-import { CAREERS_LINK, getPage, pageLinks, robotsAllow, robotsFor, type Rule } from "./website-boards.ts";
+import { pageLinks, robotsAllow, robotsFor, type Rule } from "./site-pages.ts";
+import { CAREERS_LINK, getPage } from "./website-boards.ts";
 
 /**
  * Jobs' pages on their companies' own websites, for jobs whose board only gives a link on the hiring

@@ -107,6 +107,7 @@ async function boardLogo({ ats, token }: Pick<Board, "ats" | "token">): Promise<
       return (account.logo && absolute(account.logo, "https://apply.workable.com/")) || siteIcon(account.url);
     }
     case "ycombinator": return pageLogo(`https://www.ycombinator.com/companies/${t}`);
+    case "website": return pageLogo(`https://${token}`);
     default: return null;
   }
 }

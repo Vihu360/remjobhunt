@@ -107,6 +107,8 @@ async function fromBoard({ ats, token }: Pick<Board, "ats" | "token">): Promise<
       const text = [company?.long_description, company?.one_liner].map((v) => String(v ?? "").trim()).find((v) => v.length >= 40);
       return { lines: text ? linesOf(text.split(/\n+/).map((p) => `<p>${p}</p>`).join("")) : null, website: websiteOf(company?.website) };
     }
+    case "website":
+      return { lines: null, website: websiteOf(`https://${token.split("/")[0]}`) };
     default:
       return { lines: null, website: null };
   }

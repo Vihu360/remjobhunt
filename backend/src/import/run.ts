@@ -125,7 +125,7 @@ async function boardJobs({ board, listed }: Planned): Promise<ImportedJob[]> {
 }
 
 /** Systems that need a request a job for its details: imports reuse what's saved instead. */
-const ASKS_PER_JOB = new Set<Board["ats"]>(["bamboohr", "workday", "smartrecruiters", "breezy", "personio", "rippling", "pinpoint", "oracle"]);
+const ASKS_PER_JOB = new Set<Board["ats"]>(["bamboohr", "workday", "smartrecruiters", "breezy", "personio", "rippling", "pinpoint", "oracle", "website"]);
 
 /** A board's open jobs as last saved, by their id on the board. */
 async function knownJobs(board: Board): Promise<KnownJobs> {

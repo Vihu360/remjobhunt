@@ -37,7 +37,7 @@ export interface Job {
   title: string;
   company: string;
   source:
-    | "greenhouse" | "ashby" | "lever" | "bamboohr" | "workday" | "workable" | "smartrecruiters" | "personio" | "recruitee" | "breezy" | "rippling" | "gem" | "teamtailor" | "pinpoint" | "oracle" | "keka" | "zoho"
+    | "greenhouse" | "ashby" | "lever" | "bamboohr" | "workday" | "workable" | "smartrecruiters" | "personio" | "recruitee" | "breezy" | "rippling" | "gem" | "teamtailor" | "pinpoint" | "oracle" | "keka" | "zoho" | "website"
     | "ycombinator";
   category: CategoryId;
   type: string | null;

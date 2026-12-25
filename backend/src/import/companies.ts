@@ -1,7 +1,9 @@
 export type Ats =
   | "greenhouse" | "ashby" | "lever" | "bamboohr" | "workday" | "workable" | "smartrecruiters" | "personio" | "recruitee" | "breezy" | "rippling" | "gem"
   | "teamtailor" | "pinpoint" | "oracle" | "keka" | "zoho"
-  | "ycombinator";
+  | "ycombinator"
+  /** Not a hiring system: a company that lists its jobs only on its own website. See own-site.ts. */
+  | "website";
 
 export interface Board {
   name: string;
@@ -20,6 +22,9 @@ const g = (name: string, token: string): Board => ({ name, ats: "greenhouse", to
 const a = (name: string, token: string): Board => ({ name, ats: "ashby", token });
 const l = (name: string, token: string): Board => ({ name, ats: "lever", token });
 const b = (name: string, token: string): Board => ({ name, ats: "bamboohr", token });
+
+/** Companies that list their jobs only on their own website: the token is their careers page's address, without https://. */
+const w = (name: string, token: string): Board => ({ name, ats: "website", token });
 
 /** Large employers hiring in India, read for their jobs there only. Each board was checked on 2026-12-19. */
 const IN = (ats: Ats, boards: Record<string, string>): Board[] => Object.entries(boards).map(([name, token]) => ({ name, ats, token, only: "IN" }));
@@ -83,4 +88,5 @@ export const BOARDS: Board[] = [
   a("RunPod", "runpod"), a("Speechmatics", "speechmatics"), a("Surfshark", "surfshark"), a("Thinkific", "thinkific"),
   l("Articulate", "articulate"), l("Brevo", "brevo"), l("Brilliant", "brilliant"), l("Kinsta", "kinsta"),
   l("Metabase", "metabase"), l("Zilliz", "zilliz"),
+  w("Organica Water", "organicawater.com/owcareers/"),
 ];

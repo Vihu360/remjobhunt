@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { boardOnPages, dueForLook, jobPostingCount, OTHER_SYSTEMS, pageLinks, robotsAllow, robotsRules } from "../src/import/website-boards.ts";
+import { pageLinks, robotsAllow, robotsRules } from "../src/import/site-pages.ts";
+import { boardOnPages, dueForLook, jobPostingCount, OTHER_SYSTEMS } from "../src/import/website-boards.ts";
 
 test("reads the robots.txt rules meant for us, or for every robot", () => {
   const text = "User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nDisallow: /*?\nDisallow: /admin/\nAllow: /admin/careers\n";

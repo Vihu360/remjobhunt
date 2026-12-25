@@ -114,6 +114,8 @@ unless the company is already read another way. BambooHR is done; Greenhouse, Le
 
 - `backend/src/import/readers.ts` reads Workday, Workable, SmartRecruiters, Personio, Recruitee, Breezy, Rippling, Gem, Teamtailor, Pinpoint, Oracle Recruiting, Keka and Zoho Recruit.
   Workday, SmartRecruiters, Pinpoint and Oracle need a request a job, so one import asks for at most `NEW_PER_READ` (100) new jobs a company, newest first; the next imports get the rest.
+- `backend/src/import/own-site.ts` reads companies that list their jobs only on their own website, like Organica Water. They're added by hand
+  in `companies.ts`, with `w("Name", "acme.com/careers/")`, once you've checked that the page links to a page for each job (`/career/<job>/`) and that those pages carry a date.
 - Workable refuses an address that asks too much: from the server, about 145 boards at once, then some 7 a minute. `workableJson` sends one request a second until the first refusal, then one every 10 seconds, so an import reads part of its boards, those read longest ago first.
 - Greenhouse refuses above some 260 boards a minute, so `greenhouseJson` asks at most 240, and rests after a refusal (`Pace` in `http.ts`).
 - Workday refuses requests (429) after a burst, so `workdayJson` sends each of its servers one at a time, and an import spends at most `WORKDAY_MINUTES` on it.
