@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { boardInUrl } from "../src/import/commoncrawl.ts";
-import { dueNow, oracleCompany, oracleParts, teamtailorFeed } from "../src/import/readers.ts";
+import { dueNow, oracleCompany, oracleParts, teamtailorFeed, teamtailorHost } from "../src/import/readers.ts";
 import { boardOnPages, dueForLook } from "../src/import/website-boards.ts";
 
 test("names Teamtailor, Pinpoint and Oracle boards in URLs", () => {
@@ -47,4 +47,10 @@ test("looks again at a website whose hiring system we can now read", () => {
   const last = { outcome: "other-system", website: "https://acme.com", checkedAt: new Date() };
   assert.equal(dueForLook({ ...last, otherSystem: "teamtailor" }, "https://acme.com"), true);
   assert.equal(dueForLook({ ...last, otherSystem: "jazzhr" }, "https://acme.com"), false);
+});
+
+test("a Teamtailor board can be on the company's own address", () => {
+  assert.equal(teamtailorHost("acme"), "https://acme.teamtailor.com");
+  assert.equal(teamtailorHost("acme.na"), "https://acme.na.teamtailor.com");
+  assert.equal(teamtailorHost("careers.acme.com"), "https://careers.acme.com");
 });

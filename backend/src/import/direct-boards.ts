@@ -1,6 +1,6 @@
 import { prisma } from "../db.ts";
 import { NOT_A_JOB, readBoard, type BoardJob, type ImportedJob } from "./ats.ts";
-import { zohoHost } from "./readers.ts";
+import { teamtailorHost, zohoHost } from "./readers.ts";
 import { BOARDS, type Ats, type Board } from "./companies.ts";
 import { ensureBoard } from "./save.ts";
 
@@ -82,7 +82,7 @@ const BOARD_PAGES: Record<Ats, (token: string) => string> = {
   breezy: (t) => `https://${t}.breezy.hr`,
   rippling: (t) => `https://ats.rippling.com/${t}/jobs`,
   gem: (t) => `https://jobs.gem.com/${t}`,
-  teamtailor: (t) => `https://${t}.teamtailor.com/jobs`,
+  teamtailor: (t) => `${teamtailorHost(t)}/jobs`,
   pinpoint: (t) => `https://${t}.pinpointhq.com`,
   oracle: (t) => { const [host, site] = t.split("/"); return `https://${host}.oraclecloud.com/hcmUI/CandidateExperience/en/sites/${site}`; },
   keka: (t) => `https://${t}.keka.com/careers/`,

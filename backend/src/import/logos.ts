@@ -1,4 +1,4 @@
-import { zohoHost } from "./readers.ts";
+import { teamtailorHost, zohoHost } from "./readers.ts";
 import { prisma } from "../db.ts";
 import type { Board } from "./companies.ts";
 import { getJson, USER_AGENT } from "./http.ts";
@@ -91,7 +91,7 @@ async function boardLogo({ ats, token }: Pick<Board, "ats" | "token">): Promise<
     case "recruitee": return pageLogo(`https://${t}.recruitee.com/`);
     case "breezy": return pageLogo(`https://${t}.breezy.hr/`);
     case "smartrecruiters": return pageLogo(`https://jobs.smartrecruiters.com/${t}`);
-    case "teamtailor": return pageLogo(`https://${token}.teamtailor.com/`);
+    case "teamtailor": return pageLogo(`${teamtailorHost(token)}/`);
     case "pinpoint": return pageLogo(`https://${t}.pinpointhq.com/`);
     case "zoho": return pageLogo(`${zohoHost(token)}/jobs/Careers`, { shareImage: true });
     case "oracle": {

@@ -88,5 +88,8 @@ export const BOARDS: Board[] = [
   a("RunPod", "runpod"), a("Speechmatics", "speechmatics"), a("Surfshark", "surfshark"), a("Thinkific", "thinkific"),
   l("Articulate", "articulate"), l("Brevo", "brevo"), l("Brilliant", "brilliant"), l("Kinsta", "kinsta"),
   l("Metabase", "metabase"), l("Zilliz", "zilliz"),
+  b("Syskit", "syskit"),
+  // Not the data centre company Verne Global, whose board we read as "VERNE": two companies with one name would become one.
+  { name: "Verne (robotaxi)", ats: "teamtailor", token: "careers.letsverne.com" },
   w("Organica Water", "organicawater.com/owcareers/"),
 ];

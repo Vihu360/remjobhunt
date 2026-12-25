@@ -522,11 +522,17 @@ export function teamtailorFeed(xml: string, token: string, base: Base) {
   return { items: items.length, jobs };
 }
 
+/**
+ * A Teamtailor board's address: "acme" is acme.teamtailor.com ("acme.na" too, for North America), and a
+ * whole host like "careers.acme.com" is a board on the company's own address. Exported for tests.
+ */
+export const teamtailorHost = (token: string) => `https://${token.split(".").length > 2 ? token : `${token}.teamtailor.com`}`;
+
 async function readTeamtailor(token: string, base: Base): Promise<BoardJob[]> {
   const jobs = new Map<string, BoardJob>();
   for (let offset = 0; offset < 1000; offset += 100) {
-    const xml = await getText(`https://${token}.teamtailor.com/jobs.rss?per_page=100&offset=${offset}`);
-    if (!xml.includes("<rss")) throw new Error(`200 Not a job board: ${token}.teamtailor.com`);
+    const xml = await getText(`${teamtailorHost(token)}/jobs.rss?per_page=100&offset=${offset}`);
+    if (!xml.includes("<rss")) throw new Error(`200 Not a job board: ${teamtailorHost(token)}`);
     const page = teamtailorFeed(xml, token, base);
     for (const job of page.jobs) jobs.set(job.id, job);
     if (page.items < 100) break;
