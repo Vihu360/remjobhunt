@@ -56,7 +56,7 @@ const ORDER: Record<CompanySort, Prisma.Sql> = {
 };
 
 /** Each page of the directory: it reads every job shown, and changes little between imports. */
-const pages = remember<Awaited<ReturnType<typeof readCompanies>>>({ fresh: 5 * 60_000, keep: 3 * 3_600_000, max: 150 });
+const pages = remember<Awaited<ReturnType<typeof readCompanies>>>({ name: "companies", fresh: 5 * 60_000, keep: 3 * 3_600_000, max: 150 });
 
 /** One page of companies, hiring now or not, with how many there are in all and per type of work they're hiring for. */
 export const listCompanies = (query: CompanyQuery) => pages.get(JSON.stringify(query), () => readCompanies(query));

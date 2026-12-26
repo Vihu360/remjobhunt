@@ -139,6 +139,9 @@ deploy() {
   say "Building $new"
   dc build "$new" || die "the build failed. The live version wasn't touched."
 
+  # The API works without it, only slower.
+  dc up -d --no-deps redis || echo "Redis didn't start: going on without it." >&2
+
   say "Starting $new next to ${old:-the live version}"
   # What the first blue-green deploy left stopped, from before there were two.
   if [ -n "$old" ] && [ -n "$(container api)" ]; then docker rm "$(container api)" >/dev/null; fi

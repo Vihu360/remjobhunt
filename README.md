@@ -200,8 +200,9 @@ The frontend goes on Vercel. The API and Postgres run on one server from `docker
 - It backs up the database first (compressed, to `~/remjobhunt-backups`, the newest 2 kept) only when the deploy brings new migrations, or with `./deploy.sh --backup`.
 - `./deploy.sh rollback` goes back to the version before: the code, not the database. New migrations run while the old version still serves, so they must suit both: add first, and remove in a later deploy.
 - Restore a backup into an empty database: `docker exec -i remjobhunt-db-1 pg_restore -U remotejobs -d <database> < <backup>.dump`.
+- Redis holds copies of the lists already worked out (`backend/src/remember.ts`), so the site stays fast after a deploy: at most 128 MB, in memory only. Answers from other list code are never reused. Without it, or while it's down, the API asks the database. Empty it: `docker exec remjobhunt-redis-1 redis-cli flushall`.
 - For a first start on a new server, `docker compose -f docker-compose.prod.yml up -d db`, then `./deploy.sh`.
-- Only the API's port is published (4000, or `API_PORT`). Postgres is reachable only by the API.
+- Only the API's port is published (4000, or `API_PORT`). Postgres and Redis are reachable only by the API.
 - On Vercel, set `API_URL` to the API's public address. It's read at build time too, so redeploy after changing it.
 
 ## Analytics

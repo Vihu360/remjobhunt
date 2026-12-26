@@ -20,5 +20,14 @@ services:
       timeout: 3s
       retries: 20
 
+  # Optional: set REDIS_URL in backend/.env to use it.
+  redis:
+    image: redis:8.12-alpine
+    container_name: remotejobs-redis
+    restart: unless-stopped
+    command: redis-server --save "" --appendonly no --maxmemory 128mb --maxmemory-policy allkeys-lru
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6380}:6379"
+
 volumes:
   pgdata:

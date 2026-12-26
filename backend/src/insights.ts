@@ -1,6 +1,7 @@
 import { prisma } from "./db.ts";
 import { Prisma } from "./generated/prisma/client.ts";
 import { CATEGORIES, filters, SHOW_DAYS, SHOWN_SQL, type CategoryId } from "./jobs.ts";
+import { remember } from "./remember.ts";
 
 /**
  * Numbers about the remote jobs shown now, for the pages search engines and AI assistants quote.
@@ -62,19 +63,9 @@ const toInsight = (row: Row): Insight => ({
 
 /** Forgets the answers, for tests. */
 export const clearCached = () => cache.clear();
-/** Each answer for half an hour: the numbers barely move between imports, and the pages are read by crawlers. */
-const TTL_MS = 30 * 60_000;
-const cache = new Map<string, { at: number; value: Promise<unknown> }>();
-export function cached<T>(key: string, read: () => Promise<T>): Promise<T> {
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < TTL_MS) return hit.value as Promise<T>;
-  if (cache.size >= 1000) cache.clear();
-  const value = read();
-  // A failed read isn't kept.
-  value.catch(() => cache.delete(key));
-  cache.set(key, { at: Date.now(), value });
-  return value;
-}
+/** Each answer is renewed after half an hour: the numbers barely move between imports, and the pages are read by crawlers. */
+const cache = remember<unknown>({ name: "numbers", fresh: 30 * 60_000, keep: 6 * 3_600_000, max: 1000 });
+export const cached = <T>(key: string, read: () => Promise<T>) => cache.get(key, read) as Promise<T>;
 
 export interface InsightQuery {
   category?: CategoryId;

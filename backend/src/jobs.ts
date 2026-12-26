@@ -370,10 +370,10 @@ const and = (parts: Prisma.Sql[]) => Prisma.join(parts, " AND ");
  * Each search's results, renewed after a minute, so paging and repeating a search don't run it again.
  */
 const KEPT = { fresh: 60_000, keep: 30 * 60_000, max: 500 };
-const searchCache = remember<Awaited<ReturnType<typeof runSearch>>>(KEPT);
+const searchCache = remember<Awaited<ReturnType<typeof runSearch>>>({ name: "jobs", ...KEPT });
 /** Jobs of one type of work; null is all of them. */
 type CategoryCount = { category: CategoryId | null; n: number };
-const countCache = remember<CategoryCount[]>(KEPT);
+const countCache = remember<CategoryCount[]>({ name: "counts", ...KEPT });
 
 export const searchJobs = (query: JobQuery) => searchCache.get(JSON.stringify(query), () => runSearch(query));
 
@@ -565,7 +565,7 @@ export interface CountryCount {
  * Every country with its job counts. Renewed after ten minutes. The jobs are first grouped by where they hire, which
  * leaves under a thousand places to match with countries: matching every job with every country took seven seconds.
  */
-const countriesCache = remember<CountryCount[]>({ fresh: 600_000, keep: 3 * 3_600_000, max: 1 });
+const countriesCache = remember<CountryCount[]>({ name: "countries", fresh: 600_000, keep: 3 * 3_600_000, max: 1 });
 export const countriesWithJobs = () => countriesCache.get("all", () => prisma.$queryRaw<CountryCount[]>`
     WITH places AS MATERIALIZED (
       SELECT j.countries, j.regions, count(*) AS n FROM jobs j WHERE ${SHOWN_SQL} GROUP BY j.countries, j.regions

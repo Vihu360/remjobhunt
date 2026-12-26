@@ -24,6 +24,7 @@ x-api: &api
   environment:
     PORT: "4000"
     DATABASE_URL: postgres://remotejobs:${POSTGRES_PASSWORD}@db:5432/remotejobs
+    REDIS_URL: redis://redis:6379
   healthcheck:
     test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
     interval: 30s
@@ -51,6 +52,20 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+    logging: *logging
+
+  # Lists already worked out, so the site answers fast after a deploy. Copies only, so nothing is saved to disk; the
+  # least used go when it's full. No ports: only the API can reach it.
+  redis:
+    image: redis:8.12-alpine
+    restart: unless-stopped
+    command: redis-server --save "" --appendonly no --maxmemory 128mb --maxmemory-policy allkeys-lru
+    mem_limit: 200m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
     logging: *logging
 
   # Which one is live is in deploy/live/live.conf, written by deploy.sh.
