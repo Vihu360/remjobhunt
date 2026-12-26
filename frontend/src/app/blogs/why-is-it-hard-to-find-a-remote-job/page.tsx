@@ -108,8 +108,8 @@ export default function Page() {
       <section>
         <h2>How I counted</h2>
         <p>
-          The count covers jobs marked remote that were open on {SITE_NAME} at 12:05 UTC on December 26, 2026 and posted in the 15 days before. We read them from company job boards, mostly
-          Greenhouse, Ashby, Lever and similar systems, so companies that only post on LinkedIn or Indeed aren’t here. The table of older jobs uses the same boards, without the 15-day limit. The weekday figures only include jobs that were still open when I counted.
+          The count covers jobs marked remote that were open on {SITE_NAME} at 12:05 UTC on December 26, 2026 and posted in the 15 days before. We read them from the job boards and
+          careers pages of real companies, so companies that only post on LinkedIn or Indeed aren’t here. The table of older jobs uses the same boards, without the 15-day limit. The weekday figures only include jobs that were still open when I counted.
           Late December is quiet, and I’d expect the totals to be higher in January. “Show pay” means the ad gave a range our site could read. Some give one in a form we miss.
         </p>
         <p>The live version of these numbers is in the <Link href="/remote-work-report">remote work report</Link>. That one includes the big three.</p>
