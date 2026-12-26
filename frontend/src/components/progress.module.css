@@ -1,0 +1,12 @@
+/* Not shown for the first moment, so a page that's ready at once never flashes it. */
+.bar {
+  position: fixed; z-index: 100; inset: 0 0 auto; height: 3px; overflow: hidden; pointer-events: none;
+  background: #dfe8d3; animation: appear .2s ease-out .12s both;
+}
+.bar::after {
+  content: ""; position: absolute; inset: 0; width: 40%; border-radius: 3px; background: #4d8b31;
+  animation: slide 1.1s ease-in-out infinite;
+}
+@keyframes appear { from { opacity: 0; } }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { .bar::after { width: 100%; animation: none; } }

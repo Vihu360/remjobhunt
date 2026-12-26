@@ -6,6 +6,7 @@ import { infoMetadata } from "@/components/info-page";
 import info from "@/components/info-page.module.css";
 import { PlaceFinder } from "@/components/place-finder";
 import { cityFilter, cityLinks, countryLink, countryText, Crumbs, getCountry, getPlaces, HiringCompanies, NOT_FOUND, placeFacts, PlaceShell } from "@/components/place-page";
+import { PlaceSkeleton } from "@/components/place-skeleton";
 import styles from "@/components/places.module.css";
 import { number } from "@/lib/insights";
 import { filtersToHref } from "@/lib/jobs";
@@ -38,7 +39,7 @@ export async function generateMetadata({ params }: PageProps<"/places/[place]">)
 }
 
 export default function PlacePage({ params }: PageProps<"/places/[place]">) {
-  return <PlaceShell><Suspense fallback={<div className={info.loading} />}><Place params={params} /></Suspense></PlaceShell>;
+  return <PlaceShell><Suspense fallback={<PlaceSkeleton />}><Place params={params} /></Suspense></PlaceShell>;
 }
 
 async function Place({ params }: { params: PageProps<"/places/[place]">["params"] }) {

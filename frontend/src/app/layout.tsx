@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Figtree, Gabarito } from "next/font/google";
+import { Suspense } from "react";
 import { PremiumProvider } from "@/components/premium";
+import { Progress } from "@/components/progress";
 import { OPEN_GRAPH, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
@@ -22,7 +24,7 @@ export const viewport: Viewport = { themeColor: "#fafbf7", colorScheme: "light" 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable}`} data-scroll-behavior="smooth">
-      <body><PremiumProvider>{children}</PremiumProvider></body>
+      <body><Suspense fallback={null}><Progress /></Suspense><PremiumProvider>{children}</PremiumProvider></body>
     </html>
   );
 }

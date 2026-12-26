@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { AsOf, DataTable, InfoPage, infoMetadata, WithReport } from "@/components/info-page";
+import { ReportSkeleton } from "@/components/place-skeleton";
 import styles from "@/components/info-page.module.css";
 import { listed, money, number, paySentence, type Report } from "@/lib/insights";
 import { ROLE_LANDINGS } from "@/lib/landing-roles";
@@ -16,7 +17,7 @@ const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
 export default function RemoteSalariesPage() {
   return (
     <InfoPage path={PATH} name="Remote salaries" title="What remote jobs pay">
-      <Suspense fallback={<div className={styles.loading} />}>
+      <Suspense fallback={<ReportSkeleton />}>
         <WithReport>{(report) => <Salaries report={report} />}</WithReport>
       </Suspense>
     </InfoPage>

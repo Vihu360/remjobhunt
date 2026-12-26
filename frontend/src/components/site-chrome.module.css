@@ -33,6 +33,7 @@
 .companySearch div:focus-within { border-color: var(--field-focus); }
 .companySearch button { display: grid; place-items: center; width: 42px; height: 40px; background: transparent; }
 .groupLabel { margin: 10px 6px 4px; }
+.companyBone { display: flex; align-items: center; min-height: 40px; padding: 9px 10px; }
 .panel .browseAll { margin-bottom: 4px; background: #edf2e6; font-weight: 650; }
 .panel .browseAll svg:last-child { margin-left: auto; }
 .panel .browseAll:hover { background: #e1ead6; }

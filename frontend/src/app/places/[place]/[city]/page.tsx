@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { infoMetadata } from "@/components/info-page";
 import info from "@/components/info-page.module.css";
 import { cityFilter, countryText, Crumbs, getCity, HiringCompanies, NOT_FOUND, placeFacts, PlaceShell } from "@/components/place-page";
+import { PlaceSkeleton } from "@/components/place-skeleton";
 import styles from "@/components/places.module.css";
 import { number } from "@/lib/insights";
 import { placeHref } from "@/lib/places";
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 export default function CityPage({ params }: PageProps<"/places/[place]/[city]">) {
-  return <PlaceShell><Suspense fallback={<div className={info.loading} />}><City params={params} /></Suspense></PlaceShell>;
+  return <PlaceShell><Suspense fallback={<PlaceSkeleton />}><City params={params} /></Suspense></PlaceShell>;
 }
 
 async function City({ params }: { params: Params }) {

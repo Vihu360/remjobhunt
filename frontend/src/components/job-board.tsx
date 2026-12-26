@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { CompanyLogo } from "./company-logo";
+import { startProgress } from "@/lib/progress";
 import { rememberJobsList } from "./back-to-jobs";
 import { FilterSelect } from "./filter-select";
 import { useSavedJobs } from "./premium";
@@ -166,6 +167,7 @@ export function JobBoard({ results, filters, countries, ads }: { results: JobRes
     const selected = { ...shown, q: search.current?.value.trim() ?? shown.q, ...change, page: 1 };
     lastSearch.current = selected.q;
     changed.current = true;
+    startProgress(filtersToHref(selected));
     startNavigation(() => {
       setShown(selected);
       router.replace(filtersToHref(selected), { scroll: false });

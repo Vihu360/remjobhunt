@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { track } from "@/lib/analytics";
 import { companiesHref, COMPANY_SORTS, type CompanyFilters, type CompanyResults, type CompanySort } from "@/lib/companies";
+import { startProgress } from "@/lib/progress";
 import { FilterSelect } from "./filter-select";
 import styles from "./companies.module.css";
 
@@ -43,6 +44,7 @@ export function CompanyBrowser({ filters, results, children }: { filters: Compan
     clearTimeout(timer.current);
     const next = { ...shown, q: search.current?.value.trim() ?? shown.q, ...change, page: 1 };
     changed.current = true;
+    startProgress(companiesHref(next));
     startTransition(() => {
       setShown(next);
       router.replace(companiesHref(next), { scroll: false });

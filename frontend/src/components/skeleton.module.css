@@ -38,3 +38,7 @@
 .chip { width: 150px; height: 40px; border-radius: 12px; background: rgb(255 255 255 / .65); }
 .paragraph { display: grid; gap: 11px; }
 .paragraph + .paragraph { margin-top: 28px; }
+
+/* Places and reports */
+.lead { max-width: 70ch; margin-top: 14px; padding: 20px; border-left: 4px solid var(--wall); border-radius: 0 12px 12px 0; background: #eff4e8; }
+.placeRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; border-bottom: 1px solid var(--line); }

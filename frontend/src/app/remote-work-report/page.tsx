@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { AsOf, DataTable, InfoPage, infoMetadata, WithReport } from "@/components/info-page";
+import { ReportSkeleton } from "@/components/place-skeleton";
 import styles from "@/components/info-page.module.css";
 import { countryInText, listed, money, number, share, type Report } from "@/lib/insights";
 import { LANDINGS } from "@/lib/landing";
@@ -17,7 +18,7 @@ const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
 export default function RemoteWorkReportPage() {
   return (
     <InfoPage path={PATH} name="Remote work report" title="Remote work report">
-      <Suspense fallback={<div className={styles.loading} />}>
+      <Suspense fallback={<ReportSkeleton />}>
         <WithReport>{(report) => <Numbers report={report} />}</WithReport>
       </Suspense>
     </InfoPage>

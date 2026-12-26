@@ -4,6 +4,7 @@ import { infoMetadata } from "@/components/info-page";
 import info from "@/components/info-page.module.css";
 import { PlaceFinder } from "@/components/place-finder";
 import { cityLinks, countryLink, Crumbs, getPlaces, PlaceShell } from "@/components/place-page";
+import { PlacesSkeleton } from "@/components/place-skeleton";
 import { number } from "@/lib/insights";
 import { filtersToHref } from "@/lib/jobs";
 import { LANDINGS } from "@/lib/landing";
@@ -18,7 +19,7 @@ export default function PlacesPage() {
     <PlaceShell>
       <Crumbs trail={[["Home", "/"], ["Jobs by place", "/places"]]} />
       <h1>Find jobs by place</h1>
-      <Suspense fallback={<div className={info.loading} />}><AllPlaces /></Suspense>
+      <Suspense fallback={<PlacesSkeleton />}><AllPlaces /></Suspense>
     </PlaceShell>
   );
 }

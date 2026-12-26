@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { JsonLd } from "@/components/json-ld";
 import { JobsSection } from "@/components/jobs-section";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
-import { JobBoardSkeleton } from "@/components/skeleton";
+import { Bone, JobBoardSkeleton } from "@/components/skeleton";
 import { getJson } from "@/lib/api";
 import { filtersToParams, jobsApiPath, NO_FILTERS, type CategoryId, type JobResults } from "@/lib/jobs";
 import { insightPath, number, paySentence, type PageInsight } from "@/lib/insights";
@@ -49,7 +49,7 @@ export function LandingPage({ landing }: { landing: Landing }) {
           {landing.intro}
           {landing.translation && <> <Link href={landing.translation.path} hrefLang={landing.translation.lang} lang={landing.translation.lang}>{landing.translation.label}</Link></>}
         </p>
-        <Suspense fallback={<p className={styles.answer} aria-hidden />}>
+        <Suspense fallback={<div className={styles.answer} aria-hidden><Bone width="96%" style={{ marginTop: 8 }} /><Bone width="88%" style={{ marginTop: 16 }} /><Bone width="52%" style={{ marginTop: 16 }} /></div>}>
           <Answer landing={landing} />
         </Suspense>
         {/* The job board itself is in English. */}
