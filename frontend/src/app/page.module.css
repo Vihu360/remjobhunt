@@ -1,3 +1,7 @@
+/* The jobs page's frame and title: app/jobs uses this file too. */
+.jobBoard { padding: 24px var(--gutter) 64px; }
+.boardTitle { font-family: Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: -.055em; font-size: clamp(36px, 4.4vw, 64px); }
+
 .hero h1, .known h2, .numbers h2, .before h2, .people h3, .promises h2, .hire h2, .alerts h2 {
   font-family: Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: -.055em;
 }
