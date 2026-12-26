@@ -2,7 +2,10 @@
 .board { display: grid; grid-template-columns: 224px minmax(0, 1fr); align-items: start; gap: 24px; }
 .sidebar { border: 1px solid var(--line); border-radius: 8px; background: white; overflow: hidden; }
 .filterHeader, .filterToggle { display: flex; align-items: center; gap: 9px; padding: 15px 16px; font-size: 18px; }
-.filterHeader { background: #edf1e8; border-bottom: 1px solid var(--line); }
+.filterBar { flex: none; display: flex; align-items: center; background: #edf1e8; border-bottom: 1px solid var(--line); }
+.filterHeader { flex: 1; }
+.clearFilters { flex: none; min-height: 36px; margin-right: 8px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; white-space: nowrap; cursor: pointer; }
+.clearFilters:hover { background: #dfe6d5; }
 .filterToggle { display: none; }
 .filters { display: grid; align-items: start; padding: 0 16px; }
 .filterGroup + .filterGroup { border-top: 1px solid var(--line); }
@@ -121,9 +124,10 @@
 
 
 @media (max-width: 820px) {
-  .board { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .board { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .filterBar { border-bottom: 0; }
   .filterHeader { display: none; }
-  .filterToggle { display: flex; width: 100%; min-height: 44px; padding: 10px 14px; background: #edf1e8; font-weight: 600; }
+  .filterToggle { display: flex; flex: 1; min-height: 44px; padding: 10px 14px; background: none; font-weight: 600; }
   .filterToggle svg:last-child { margin-left: auto; }
   .filterToggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
   .filterToggle:focus-visible { outline-offset: -3px; }
@@ -156,7 +160,7 @@
 /* Jobs reached with the keyboard stop below the search bar, not under it. */
 :global(html):has(.resultControls) { scroll-padding-top: calc(var(--header-height) + 88px); }
 
-/* Country: a find box over a short scrolling list of checkboxes. */
+/* Country: a find box over a list of checkboxes. The list never scrolls by itself: the filter panel does. */
 .countries { display: grid; gap: 6px; margin-bottom: 4px; }
 .countryFind { width: 100%; height: 38px; padding: 0 10px 0 34px; border: 1px solid #8a988d; border-radius: 8px; font-size: 14px;
   /* A magnifying glass, drawn in, so the box reads as search before anything is typed. */
@@ -165,11 +169,11 @@
 .categories > .countryFind { margin-bottom: 6px; }
 .countryFind:focus-visible { outline: none; border-color: var(--field-focus); }
 .countryFind::placeholder { color: var(--ink-soft); }
-/* Rows as tall as their text: with a height limit, the grid would squeeze a name on two lines into one row. */
-.countryList { display: grid; grid-auto-rows: max-content; max-height: 232px; overflow-y: auto; scrollbar-width: thin; }
+.countryList { display: grid; grid-auto-rows: max-content; }
 .countryList label { display: flex; align-items: flex-start; gap: 8px; min-height: 32px; padding: 5px 6px; line-height: 20px; border-radius: 6px; font-size: 14px; cursor: pointer; }
 .countryList label:hover { background: #f5f6fa; }
 .countryList label:has(:checked) { background: #e6efd9; font-weight: 600; }
 .countryList input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--ink); }
 .countryList label span { flex: none; min-width: 4ch; margin-left: auto; padding-left: 6px; color: var(--ink-soft); font-size: 12px; line-height: 20px; text-align: right; font-variant-numeric: tabular-nums; }
+.countryMore { justify-self: start; min-height: 32px; padding: 0 6px; border: 0; background: none; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .countryNone { padding: 6px; color: var(--ink-soft); font-size: 14px; }

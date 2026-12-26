@@ -70,17 +70,24 @@ function cityFilterLabel(city: string) {
   return `Jobs in ${slug.replace(/(^|-)(\p{L})/gu, (_, dash: string, letter: string) => `${dash && " "}${letter.toUpperCase()}`)}, ${country}`;
 }
 
+/** Countries listed before "Show all", those with the most jobs: enough for most people, short enough not to need a scrollbar of its own. */
+const FIRST_COUNTRIES = 8;
+
 /** Countries as checkboxes, ticked ones first, with a box to find one in the long list. */
 function CountryChecklist({ countries, selected, onChange }: {
   countries: Country[]; selected: string[]; onChange: (codes: string[]) => void;
 }) {
   const [find, setFind] = useState("");
+  const [all, setAll] = useState(false);
   const words = find.trim().toLowerCase();
   // Countries with jobs, plus any ticked one (even from an old link) so it can be unticked.
   const known = new Map(countries.map((c) => [c.code, c]));
   const ticked = selected.map((code) => known.get(code) ?? { code, name: countryNames.of(code) ?? code, eligible: 0 });
   const others = countries.filter((c) => c.eligible > 0 && !selected.includes(c.code));
-  const shown = [...ticked, ...others].filter((c) => !words || ` ${c.name.toLowerCase()}`.includes(` ${words}`) || c.code.toLowerCase() === words);
+  const matching = [...ticked, ...others].filter((c) => !words || ` ${c.name.toLowerCase()}`.includes(` ${words}`) || c.code.toLowerCase() === words);
+  const most = [...others].sort((a, b) => b.eligible - a.eligible).slice(0, Math.max(0, FIRST_COUNTRIES - ticked.length));
+  const short = [...ticked, ...most];
+  const shown = all || words ? matching : short;
 
   return (
     <div className={styles.countries}>
@@ -99,6 +106,11 @@ function CountryChecklist({ countries, selected, onChange }: {
         })}
         {shown.length === 0 && <p className={styles.countryNone}>No country by that name.</p>}
       </div>
+      {!words && matching.length > short.length && (
+        <button type="button" className={styles.countryMore} aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? "Show fewer" : `Show all ${matching.length} countries`}
+        </button>
+      )}
     </div>
   );
 }
@@ -183,6 +195,9 @@ export function JobBoard({ results, filters, countries, ads }: { results: JobRes
   // How many filters are on, for the Filters button on small screens.
   const activeCount = [filters.company, filters.city, filters.category, filters.q, filters.country.length, filters.posted,
     filters.workplace.length, filters.anywhere, filters.kind, filters.experience.length].filter(Boolean).length;
+  // "Clear filters" undoes what this panel sets. The search words, sort order, company and city have their own controls.
+  const panelOn = Boolean(shown.posted || shown.workplace.length || shown.kind || shown.experience.length || shown.category || shown.country.length || shown.anywhere);
+  const clearFilters = () => update({ posted: "", workplace: [], kind: "", experience: [], category: "", country: [], anywhere: false });
   return (
     <>
       {filters.company && (
@@ -210,13 +225,16 @@ export function JobBoard({ results, filters, countries, ads }: { results: JobRes
       </ul>
       <div className={styles.board}>
         <aside className={styles.sidebar} aria-label="Job filters">
-          <h3 className={styles.filterHeader}><SlidersHorizontal size={18} aria-hidden /> Filters</h3>
-          <button type="button" className={styles.filterToggle} aria-controls="job-filters"
-            aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-            <SlidersHorizontal size={18} aria-hidden /> Filters
-            {activeCount > 0 && <span>({activeCount})</span>}
-            <ChevronDown size={16} aria-hidden />
-          </button>
+          <div className={styles.filterBar}>
+            <h3 className={styles.filterHeader}><SlidersHorizontal size={18} aria-hidden /> Filters</h3>
+            <button type="button" className={styles.filterToggle} aria-controls="job-filters"
+              aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+              <SlidersHorizontal size={18} aria-hidden /> Filters
+              {activeCount > 0 && <span>({activeCount})</span>}
+              <ChevronDown size={16} aria-hidden />
+            </button>
+            {panelOn && <button type="button" className={styles.clearFilters} onClick={clearFilters}>Clear filters</button>}
+          </div>
           <div id="job-filters" className={styles.filters} data-expanded={expanded}>
             <FilterGroup title="Date posted" {...group("Date posted")}>
               {Object.entries({ "": "Last 15 days", ...POSTED }).map(([value, label]) => (
