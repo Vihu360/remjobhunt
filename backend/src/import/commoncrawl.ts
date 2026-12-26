@@ -195,6 +195,12 @@ Object.assign(SOURCES, {
     check: (token: string) => checkByReading("zoho", token, async () =>
       (await pageTitle(`${zohoHost(token)}/jobs/Careers`))?.match(/^(?:jobs|careers) at (.+)$/i)?.[1].trim() || null),
   },
+  hibob: {
+    // Found only through companies' own websites: its pages don't say whose they are, so a crawled one would have no name.
+    queries: [],
+    token: (url: string) => url.match(/^https?:\/\/([a-z0-9-]+)\.careers\.hibob\.com(?:[/:?#]|$)/i)?.[1].toLowerCase() ?? null,
+    check: (token: string) => checkByReading("hibob", token, async () => null),
+  },
 } satisfies Partial<Record<Ats, Source>>);
 
 /** Paths on boards.greenhouse.io that aren't a company's board. */

@@ -49,14 +49,14 @@ const GREENHOUSE = new Pace({ gapMs: 250, slowGapMs: 500, restMs: 15_000, slowMs
 export const greenhouseJson = (url: string) => getJson(url, undefined, GREENHOUSE);
 
 /** GET (or POST `body` as JSON) and parse the answer, retrying server errors and 429s. A non-JSON answer means no board. */
-export async function getJson(url: string, body?: unknown, pace?: Pace): Promise<unknown> {
+export async function getJson(url: string, body?: unknown, pace?: Pace, headers?: Record<string, string>): Promise<unknown> {
   for (let attempt = 1; ; attempt++) {
     let wait = attempt * 2000;
     await pace?.turn();
     try {
       const response = await fetch(url, {
         method: body === undefined ? "GET" : "POST",
-        headers: { "user-agent": USER_AGENT, accept: "application/json", ...(body !== undefined && { "content-type": "application/json" }) },
+        headers: { ...headers, "user-agent": USER_AGENT, accept: "application/json", ...(body !== undefined && { "content-type": "application/json" }) },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(30_000),
       });

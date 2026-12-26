@@ -7,7 +7,7 @@ import { parsePay } from "./wellfound.ts";
 
 /**
  * Readers for Workday, Workable, SmartRecruiters, Personio, Recruitee, Breezy, Rippling, Gem,
- * Teamtailor, Pinpoint and Oracle. Each reads a
+ * Teamtailor, Pinpoint, Oracle, Keka, Zoho Recruit and HiBob. Each reads a
  * company's public careers data, keeps the date the board gives (a job without one is dropped),
  * and links to the job's page on the company's board. Boards that list newest first are read
  * only back to READ_DAYS; a job's details are asked for only when no earlier import saved them.
@@ -744,9 +744,49 @@ async function readZoho(token: string, base: Base): Promise<BoardJob[]> {
   return jobs;
 }
 
+// HiBob ----------------------------------------------------------------------------------------
+
+const hibobHost = (token: string) => `https://${encodeURIComponent(token)}.careers.hibob.com`;
+const HIBOB_PLACE: Record<string, Workplace> = { remote: "remote", hybrid: "hybrid", on_site: "onsite" };
+/** HiBob's word for what pay covers: "Yearly", "per hour". */
+const hibobPeriod = (period: unknown) => {
+  const said = String(period ?? "");
+  return /year|annual|annum/i.test(said) ? "year" : /month/i.test(said) ? "month" : /hour/i.test(said) ? "hour" : undefined;
+};
+
+/** Every job on a HiBob careers site, from the list its own page loads. Exported for tests. */
+export function hibobJobs(list: any[], token: string, base: Base): BoardJob[] {
+  return list.flatMap((post): BoardJob[] => {
+    const title = decodeEntities(String(post.title ?? "")).trim();
+    const postedAt = postedDate(post.publishedAt);
+    if (!post.id || !title || !postedAt) return [];
+    const where = post.hideLocationInformation ? "" : place(post.site, post.country);
+    const { remote, workplace } = workplaceOf(HIBOB_PLACE[post.workspaceTypeId] ?? null, `${post.workspaceType ?? ""} ${where}`);
+    const labels = post.sectionLabels ?? {};
+    const sections = [["", post.description], [labels.responsibilities ?? "Responsibilities", post.responsibilities],
+      [labels.requirements ?? "Requirements", post.requirements], [labels.benefits ?? "Benefits", post.benefits]];
+    return [{
+      ...base, id: `hibob-${encodeURIComponent(token)}-${post.id}`, title, remote, workplace,
+      category: guessCategory(title, String(post.department ?? "")), type: post.employmentType || null,
+      hiresIn: clip((remote && !/remote/i.test(where) ? (where ? `Remote, ${where}` : "Remote") : where) || (workplace === "hybrid" ? "Hybrid" : "On-site")),
+      applyUrl: `${hibobHost(token)}/jobs/${encodeURIComponent(post.id)}`,
+      salary: salary(post.payTransparencyMinSalary, post.payTransparencyMaxSalary, post.payTransparencySalaryCurrency, hibobPeriod(post.payTransparencySalaryPayPeriod)),
+      postedAt, teamZone: null, coreHours: null,
+      description: htmlToLines(sections.filter(([, html]) => html).map(([header, html]) => `${header ? `<h3>${header}</h3>` : ""}${html}`).join("\n")),
+    }];
+  });
+}
+/** The careers page names its company in a header; without it HiBob doesn't answer. */
+async function readHibob(token: string, base: Base): Promise<BoardJob[]> {
+  const data = (await getJson(`${hibobHost(token)}/api/job-ad`, undefined, undefined, { companyidentifier: token })) as { jobAdDetails?: any[] };
+  if (!Array.isArray(data.jobAdDetails)) throw new Error(`200 Not a job board: ${hibobHost(token)}`);
+  return hibobJobs(data.jobAdDetails, token, base);
+}
+
 export const MORE_READERS: Partial<Record<Ats, (token: string, base: Base, known?: KnownJobs, only?: "IN") => Promise<BoardJob[]>>> = {
   keka: readKeka,
   zoho: readZoho,
+  hibob: readHibob,
   rippling: readRippling,
   gem: readGem,
   workday: readWorkday,

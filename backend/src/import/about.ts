@@ -15,7 +15,7 @@ const RECHECK_DAYS = 30;
 const MAX_CHARS = 2_400;
 
 /** Hosts that aren't a company's own website: hiring systems, social networks, link shorteners. */
-const NOT_A_WEBSITE = /(^|\.)(greenhouse\.io|greenhouse\.com|lever\.co|ashbyhq\.com|bamboohr\.com|myworkdayjobs\.com|workable\.com|smartrecruiters\.com|personio\.(de|com)|recruitee\.com|breezy\.hr|teamtailor\.com|pinpointhq\.com|oraclecloud\.com|keka\.com|zohorecruit\.(com|in|eu)|ycombinator\.com|linkedin\.com|twitter\.com|x\.com|facebook\.com|instagram\.com|youtube\.com|tiktok\.com|glassdoor\.com|github\.com|medium\.com|google\.com|apple\.com|bit\.ly|wellfound\.com|angel\.co)$/i;
+const NOT_A_WEBSITE = /(^|\.)(greenhouse\.io|greenhouse\.com|lever\.co|ashbyhq\.com|bamboohr\.com|myworkdayjobs\.com|workable\.com|smartrecruiters\.com|personio\.(de|com)|recruitee\.com|breezy\.hr|teamtailor\.com|pinpointhq\.com|oraclecloud\.com|keka\.com|zohorecruit\.(com|in|eu)|hibob\.com|ycombinator\.com|linkedin\.com|twitter\.com|x\.com|facebook\.com|instagram\.com|youtube\.com|tiktok\.com|glassdoor\.com|github\.com|medium\.com|google\.com|apple\.com|bit\.ly|wellfound\.com|angel\.co)$/i;
 /** Hosts that serve a page's fonts, scripts and other parts rather than being linked to. */
 const ASSET_HOST = /(^|\.)(googleapis\.com|gstatic\.com|googletagmanager\.com|cloudflare\.com|cloudfront\.net|jsdelivr\.net|unpkg\.com|w3\.org|schema\.org|sentry\.io|cookielaw\.org|onetrust\.com|typekit\.net|hcaptcha\.com|recaptcha\.net|amazonaws\.com)$|^(cdn|static|assets|fonts|images?)\./i;
 

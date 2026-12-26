@@ -1,6 +1,6 @@
 export type Ats =
   | "greenhouse" | "ashby" | "lever" | "bamboohr" | "workday" | "workable" | "smartrecruiters" | "personio" | "recruitee" | "breezy" | "rippling" | "gem"
-  | "teamtailor" | "pinpoint" | "oracle" | "keka" | "zoho"
+  | "teamtailor" | "pinpoint" | "oracle" | "keka" | "zoho" | "hibob"
   | "ycombinator"
   /** Not a hiring system: a company that lists its jobs only on its own website. See own-site.ts. */
   | "website";
@@ -112,5 +112,6 @@ export const BOARDS: Board[] = [
   b("Syskit", "syskit"),
   // Not the data centre company Verne Global, whose board we read as "VERNE": two companies with one name would become one.
   { name: "Verne (robotaxi)", ats: "teamtailor", token: "careers.letsverne.com" },
+  { name: "KDC Projects", ats: "hibob", token: "kdcprojects" },
   w("Organica Water", "organicawater.com/owcareers/"),
 ];

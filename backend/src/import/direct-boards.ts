@@ -87,6 +87,7 @@ const BOARD_PAGES: Record<Ats, (token: string) => string> = {
   oracle: (t) => { const [host, site] = t.split("/"); return `https://${host}.oraclecloud.com/hcmUI/CandidateExperience/en/sites/${site}`; },
   keka: (t) => `https://${t}.keka.com/careers/`,
   zoho: (t) => `${zohoHost(t)}/jobs/Careers`,
+  hibob: (t) => `https://${t}.careers.hibob.com`,
   ycombinator: (t) => `https://www.ycombinator.com/companies/${t}/jobs`,
   website: (t) => `https://${t}`,
 };
