@@ -152,6 +152,9 @@ export function postedDate(value: unknown): string | null {
 
 /** Readers that page newest first stop past this many days: older jobs aren't shown. */
 export const READ_DAYS = Number(process.env.SHOW_DAYS ?? 15) + 1;
+/** Whether a job is too old for the site to show. It's then saved without its text, which takes most of the space. */
+export const pastShowing = (postedAt: string) => daysSince(postedAt) > READ_DAYS - 1;
+const daysSince = (iso: string) => (Date.now() - Date.parse(iso)) / 86_400_000;
 export const httpsOnly = (url: unknown) => (typeof url === "string" && url.startsWith("https://") ? url : null);
 
 

@@ -1,4 +1,5 @@
 import { prisma } from "../db.ts";
+import { SHOW_DAYS } from "../jobs.ts";
 
 /** The end of the day in India, 23:55, as UTC hours and minutes. */
 const AT = { hour: 18, minute: 25 };
@@ -34,12 +35,43 @@ export async function deleteClosedJobs(boardId?: bigint) {
   return deleted;
 }
 
-/** Deletes closed jobs at the end of every day, and soon after a start if the last time was missed. */
+/** Jobs whose text is cleared at once: a small write each, as the text itself is only dropped. */
+const TEXTS_PER_BATCH = 2000;
+
+/**
+ * Clears the text of open jobs too old for the site to show. The jobs stay, with everything else about
+ * them. Imports save such jobs without their text (`pastShowing`), so this is for the ones on boards that
+ * haven't been read since. Like deleteClosedJobs, it passes over jobs being written. Returns how many were
+ * cleared. Only one board's with `boardId`, for tests.
+ */
+export async function clearOldTexts(boardId: bigint | null = null) {
+  let cleared = 0;
+  for (let after = 0n; ;) {
+    const batch = await prisma.$queryRaw<{ id: bigint }[]>`
+      SELECT id FROM jobs
+      WHERE id > ${after} AND closed_at IS NULL AND posted_at < now() - make_interval(days => ${SHOW_DAYS}) AND description <> ''
+        AND (${boardId}::bigint IS NULL OR board_id = ${boardId}::bigint)
+      ORDER BY id LIMIT ${TEXTS_PER_BATCH}`;
+    if (!batch.length) break;
+    after = batch[batch.length - 1].id;
+    // Asked again here: an import may have given a job a new date since.
+    cleared += await prisma.$executeRaw`
+      UPDATE jobs SET description = '' WHERE id IN (
+        SELECT id FROM jobs
+        WHERE id = ANY(${batch.map((job) => job.id)}::bigint[]) AND posted_at < now() - make_interval(days => ${SHOW_DAYS})
+        ORDER BY id FOR UPDATE SKIP LOCKED)`;
+  }
+  if (cleared) await prisma.$executeRawUnsafe("VACUUM (ANALYZE) jobs");
+  return cleared;
+}
+
+/** Deletes closed jobs and clears old jobs' texts at the end of every day, and soon after a start if the last time was missed. */
 export async function cleanUpDaily() {
   const run = async () => {
     try {
       const deleted = await deleteClosedJobs();
-      console.log(`Daily clean-up: ${deleted} closed jobs deleted.`);
+      const cleared = await clearOldTexts();
+      console.log(`Daily clean-up: ${deleted} closed jobs deleted, the text of ${cleared} old ones cleared.`);
     } catch (error) {
       console.error("Daily clean-up failed, trying again tomorrow:", error);
     }

@@ -6,6 +6,7 @@ import type { ImportedJob } from "./ats.ts";
 import type { Board } from "./companies.ts";
 import { companyIdentity } from "./direct-boards.ts";
 import { experienceYears, isInternship } from "./experience.ts";
+import { pastShowing } from "./http.ts";
 
 type Tx = Prisma.TransactionClient;
 export type Origin = "curated" | "wellfound" | "weworkremotely" | "ycombinator" | "remoteok" | "nextleap" | "remjobs" | "commoncrawl" | "portfolio" | "hackernews" | "website" | "workingnomads" | "himalayas" | "atslist";
@@ -93,7 +94,7 @@ export async function saveBoardJobs(board: Board, origin: Origin, jobs: Imported
         category: job.category,
         employment_type: job.type,
         apply_url: job.applyUrl,
-        description,
+        description: pastShowing(job.postedAt) ? "" : description,
         internship: isInternship(job.title, job.type),
         experience_years: experienceYears(job.title, description),
         location_text: job.hiresIn,

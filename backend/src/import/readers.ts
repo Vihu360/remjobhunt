@@ -1,7 +1,7 @@
 import type { Workplace } from "../jobs.ts";
 import type { BoardJob, KnownJobs } from "./ats.ts";
 import type { Ats } from "./companies.ts";
-import { LongWait, clip, getJson, httpsOnly, postedDate, READ_DAYS, salary, USER_AGENT, workplaceOf } from "./http.ts";
+import { LongWait, clip, getJson, httpsOnly, pastShowing, postedDate, READ_DAYS, salary, USER_AGENT, workplaceOf } from "./http.ts";
 import { decodeEntities, guessCategory, htmlToLines } from "./text.ts";
 import { parsePay } from "./wellfound.ts";
 
@@ -45,6 +45,12 @@ async function each<T>(items: T[], workers: number, task: (item: T) => Promise<v
     for (let item = queue.shift(); item !== undefined; item = queue.shift()) await task(item);
   }));
 }
+
+/**
+ * Whether a saved job needs its text read again: jobs too old to show are saved without it, and some
+ * systems give a job a new date when it's posted again.
+ */
+export const textMissing = (saved: { description: string[] }, postedAt: string) => !saved.description.length && !pastShowing(postedAt);
 
 async function getText(url: string) {
   const response = await fetch(url, { headers: { "user-agent": USER_AGENT }, signal: AbortSignal.timeout(30_000) });
@@ -310,7 +316,7 @@ async function readSmartRecruiters(token: string, base: Base, known?: KnownJobs,
     };
     if (!title) return;
     const saved = known?.get(String(post.id));
-    if (saved) {
+    if (saved && !textMissing(saved, postedAt)) {
       jobs.push({ ...common, ...saved, postedAt });
       return;
     }
@@ -424,8 +430,8 @@ async function readBreezy(token: string, base: Base, known?: KnownJobs): Promise
     const id = String(post.id);
     // Breezy's list has no description: the job's page carries it for search engines.
     const saved = known?.get(id);
-    let description = saved?.description;
-    if (!description) {
+    let description = saved?.description ?? [];
+    if (!saved || textMissing(saved, postedAt)) {
       const ld = jobPostingLd(await getText(applyUrl).catch(() => ""));
       description = htmlToLines(String(ld?.description ?? ""));
     }
