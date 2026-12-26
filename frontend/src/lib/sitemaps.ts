@@ -1,4 +1,5 @@
 import { ALL_LANDINGS } from "./landing";
+import { postPath, POSTS } from "./posts";
 import { absolute } from "./site";
 
 const API = process.env.API_URL ?? "http://localhost:4000";
@@ -23,6 +24,8 @@ export const PAGES: { path: string; priority: number }[] = [
   { path: "/remote-salaries", priority: 0.8 },
   { path: "/remote-work-report", priority: 0.8 },
   { path: "/about", priority: 0.5 },
+  { path: "/blogs", priority: 0.6 },
+  ...POSTS.map((post) => ({ path: postPath(post), priority: 0.8 })),
   ...ALL_LANDINGS.map((l) => ({ path: l.path, priority: 0.9 })),
 ];
 

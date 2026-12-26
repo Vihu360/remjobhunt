@@ -1,5 +1,6 @@
 import { LANDINGS } from "@/lib/landing";
 import { ROLE_LANDINGS } from "@/lib/landing-roles";
+import { postPath, POSTS } from "@/lib/posts";
 import { absolute, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 
 /**
@@ -27,6 +28,7 @@ ${ROLE_LANDINGS.map((l) => `- [${l.h1}](${absolute(l.path)}): ${l.description}`)
 
 - [Remote job salaries](${absolute("/remote-salaries")}): median yearly pay in open remote jobs by type of work and by country, with how many jobs each figure is based on.
 - [Remote work report](${absolute("/remote-work-report")}): how many remote jobs are open now, which roles and countries they hire in, how many hire worldwide, publish pay or suit beginners.
+${POSTS.map((p) => `- [${p.title}](${absolute(postPath(p))}): ${p.description}`).join("\n")}
 
 ## Main pages
 

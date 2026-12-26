@@ -1,5 +1,6 @@
 import { absolute, SITE_DESCRIPTION, SITE_NAME } from "./site";
 import type { JobDetail } from "./jobs";
+import type { Post } from "./posts";
 
 /** schema.org data: https://schema.org and Google's guides at https://developers.google.com/search/docs/appearance/structured-data */
 
@@ -41,6 +42,23 @@ export function breadcrumbLd(trail: [name: string, path: string][]) {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: trail.map(([name, path], i) => ({ "@type": "ListItem", position: i + 1, name, item: absolute(path) })),
+  };
+}
+
+/** A blog post, with who wrote it and when. */
+export function blogPostingLd(post: Post, path: string) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: post.title,
+    description: post.description,
+    datePublished: post.published,
+    dateModified: post.updated,
+    author: { "@type": "Person", name: post.author, url: absolute("/about") },
+    publisher: { "@id": absolute("/#organization") },
+    mainEntityOfPage: absolute(path),
+    image: absolute("/images/alpine-lake.webp"),
+    inLanguage: "en",
   };
 }
 

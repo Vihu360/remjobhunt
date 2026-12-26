@@ -13,18 +13,18 @@ export const infoMetadata = (path: string, title: string, description: string): 
   title, description, alternates: { canonical: path }, openGraph: { ...OPEN_GRAPH, title, description, url: path },
 });
 
-/** A page of text or numbers: the site's header and footer, a trail of links, a title. */
-export function InfoPage({ path, name, title, children }: { path: string; name: string; title: string; children: ReactNode }) {
+/** A page of text or numbers: the site's header and footer, a trail of links (through `parent`, when it has one), a title. */
+export function InfoPage({ path, name, title, parent, children }: { path: string; name: string; title: string; parent?: [name: string, path: string]; children: ReactNode }) {
   return (
     <>
       <SiteHeader />
       <main className={styles.page}>
         <nav aria-label="Breadcrumb" className={styles.crumbs}>
-          <Link href="/">Home</Link> <span aria-hidden>›</span> <span aria-current="page">{name}</span>
+          <Link href="/">Home</Link> <span aria-hidden>›</span> {parent && <><Link href={parent[1]}>{parent[0]}</Link> <span aria-hidden>›</span> </>}<span aria-current="page">{name}</span>
         </nav>
         <h1>{title}</h1>
         {children}
-        <JsonLd data={breadcrumbLd([["Home", "/"], [name, path]])} />
+        <JsonLd data={breadcrumbLd([["Home", "/"], ...(parent ? [parent] : []), [name, path]])} />
       </main>
       <SiteFooter />
     </>

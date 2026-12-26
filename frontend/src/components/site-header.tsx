@@ -37,6 +37,7 @@ export function SiteFooter() {
         <Link href="/companies">Companies</Link>
         <Link href="/remote-salaries">Salaries</Link>
         <Link href="/remote-work-report">Remote work report</Link>
+        <Link href="/blogs">Blog</Link>
         <Link href="/about">About</Link>
         <Link href="/saved">Saved jobs</Link>
         <Link href="/#alerts">Job alerts</Link>

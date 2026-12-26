@@ -9,6 +9,12 @@
 .page .note { color: var(--ink-soft); font-size: 15px; }
 .page a { text-underline-offset: 4px; }
 
+/* Blog posts: steps, lists and what someone else said. */
+.page section h3 { margin-top: 26px; font-size: 20px; }
+.page section h3 + p { margin-top: 6px; }
+.list { display: grid; gap: 10px; max-width: 70ch; margin-top: 16px; padding-left: 22px; list-style: disc; font-size: 17px; line-height: 1.6; }
+.quote { max-width: 60ch; margin-top: 18px; padding-left: 20px; border-left: 4px solid var(--wall); font: 400 22px/1.45 Georgia, serif; }
+
 .crumbs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; font-size: 14px; color: var(--ink-soft); }
 .crumbs a { color: inherit; }
 
