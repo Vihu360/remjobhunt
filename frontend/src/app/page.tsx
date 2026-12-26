@@ -41,12 +41,12 @@ export default function Home() {
         <section className={styles.hero}>
           <div className={styles.heroInner}>
             <h1>Find your next <em>remote role.</em></h1>
-            <p className={styles.intro}>Open roles from company careers pages, with published pay and hiring contacts where available.</p>
+            <ul className={styles.ticks}>{TICKS.map((tick) => <li key={tick}><Check size={15} strokeWidth={3} aria-hidden />{tick}</li>)}</ul>
             <Suspense fallback={<SearchForm />}><UrlSearchForm /></Suspense>
             <p className={styles.popular}>
               Popular searches {POPULAR.map((word) => <Link key={word} href={`/jobs?q=${encodeURIComponent(word)}`}>{word}</Link>)}
             </p>
-            <ul className={styles.ticks}>{TICKS.map((tick) => <li key={tick}><Check size={15} strokeWidth={3} aria-hidden />{tick}</li>)}</ul>
+            <p className={styles.intro}>Open roles from company careers pages, with published pay and hiring contacts where available.</p>
           </div>
           <div id="jobs" className={styles.stage}>
             <Image src="/images/alpine-lake.webp" alt="" fill preload sizes="(max-width: 1320px) 100vw, 1320px" className={styles.cover} />

@@ -9,13 +9,13 @@
 .heroInner { display: grid; justify-items: center; padding: clamp(44px, 5vw, 76px) 20px 0; text-align: center; }
 .hero h1 { max-width: 15ch; font-size: clamp(50px, 7vw, 96px); line-height: .96; }
 .hero h1 em { color: #3f7a3a; font-weight: 400; }
-.intro { max-width: 50ch; margin: 20px 0 26px; font-size: clamp(16px, 1.25vw, 19px); line-height: 1.5; color: #3f5047; }
+.intro { max-width: 50ch; margin: 24px 0 0; font-size: clamp(16px, 1.25vw, 19px); line-height: 1.5; color: #3f5047; }
 .heroInner form { width: 100%; text-align: left; border: 1px solid #b9c4b2; box-shadow: 0 10px 30px rgb(24 46 35 / .1); }
 .heroInner form > button { background: var(--ink); color: #fff; }
 .heroInner form > button:hover { background: #30503c; }
 .popular { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 15px; margin-top: 14px; font-size: 13.5px; }
 .popular a { text-underline-offset: 4px; }
-.ticks { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; margin-top: 22px; font-size: 14px; font-weight: 550; }
+.ticks { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; margin: 24px 0 26px; font-size: 15px; font-weight: 550; }
 .ticks li { display: flex; align-items: center; gap: 7px; }
 .ticks svg { color: #3f7a3a; }
 /* The lake, with the job window standing in it and Remi's family looking over the top. */
