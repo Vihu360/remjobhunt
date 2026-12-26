@@ -6,15 +6,15 @@ import { useState, type FormEvent } from "react";
 import { adImage, type MyAd } from "@/lib/ads";
 import { track } from "@/lib/analytics";
 import { EditAd } from "./ad-form";
-import { request, type Me } from "./premium";
+import { request, type Confirm, type Me } from "./premium";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
 import styles from "./premium.module.css";
 
 /** "main" is the plans. Someone who has premium sees their account instead. The last four follow a checkout. */
-export type View = "main" | "account" | "sign-up" | "sign-in" | "confirming" | "done" | "slow" | "failed";
+export type View = "main" | "account" | "sign-up" | "sign-in" | "code" | "confirming" | "done" | "slow" | "failed";
 
 const TITLES: Record<View, string> = {
-  main: "Get premium", account: "Your account", "sign-up": "Create your account", "sign-in": "Sign in",
+  main: "Get premium", account: "Your account", "sign-up": "Create your account", "sign-in": "Sign in", code: "Check your email",
   confirming: "Confirming your payment", done: "You have premium", slow: "Your payment is still settling", failed: "The payment didn’t go through",
 };
 
@@ -40,12 +40,16 @@ export function PremiumModal({ view, setView, me, onChange }: {
   const [buying, setBuying] = useState(false);
   /** The ad being edited, in place of the account. */
   const [editing, setEditing] = useState<MyAd | null>(null);
+  /** The sign-up or sign-in waiting for the code we emailed. */
+  const [waiting, setWaiting] = useState<(Confirm["confirm"] & { signingUp: boolean }) | null>(null);
+  /** Another code was sent. */
+  const [resent, setResent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const plan = me?.plans.find((p) => p.id === picked) ?? me?.plans.find((p) => p.recommended) ?? me?.plans[0];
   const subscription = me?.account?.subscription;
-  const show = (next: View | null, toPay = false) => { setError(""); setEditing(null); setBuying(toPay); setView(next); };
+  const show = (next: View | null, toPay = false) => { setError(""); setWaiting(null); setEditing(null); setBuying(toPay); setView(next); };
   // Signed out, there's no account to show.
   const at = view === "main" && me?.premium ? "account" : view === "account" && me && !me.account && !me.premium ? "sign-in" : view;
 
@@ -80,12 +84,39 @@ export function PremiumModal({ view, setView, me, onChange }: {
     const form = new FormData(event.currentTarget);
     const signingUp = at === "sign-up";
     void run(async () => {
-      const next = await request<Me>(`/api/account/${signingUp ? "sign-up" : "sign-in"}`, { email: form.get("email"), password: form.get("password") });
-      onChange(next);
-      track(signingUp ? "signed_up" : "signed_in", { buying });
-      // A new account goes on to pay for the plan just picked. Someone signing in sees what they have first.
-      setView(buying ? "main" : "account");
-      if (signingUp && buying) await pay();
+      const next = await request<Me | Confirm>(`/api/account/${signingUp ? "sign-up" : "sign-in"}`, { email: form.get("email"), password: form.get("password") });
+      if (!("confirm" in next)) return enter(next, signingUp);
+      track("email_code_sent", { buying });
+      setResent(false);
+      setWaiting({ ...next.confirm, signingUp });
+      setView("code");
+    });
+  }
+
+  async function enter(next: Me, signingUp: boolean) {
+    onChange(next);
+    track(signingUp ? "signed_up" : "signed_in", { buying });
+    // A new account goes on to pay for the plan just picked. Someone signing in sees what they have first.
+    setView(buying ? "main" : "account");
+    if (signingUp && buying) await pay();
+  }
+
+  function submitCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const code = new FormData(event.currentTarget).get("code");
+    void run(async () => {
+      const { ticket, signingUp } = waiting!;
+      const next = await request<Me>("/api/account/confirm", { ticket, code });
+      setWaiting(null);
+      await enter(next, signingUp);
+    });
+  }
+
+  function resend() {
+    setResent(false);
+    void run(async () => {
+      await request("/api/account/resend", { ticket: waiting!.ticket });
+      setResent(true);
     });
   }
 
@@ -97,7 +128,7 @@ export function PremiumModal({ view, setView, me, onChange }: {
   );
   const title = at === "account" && editing ? "Edit your ad" : at ? TITLES[at] : "";
   // Picking a plan, and signing up or in on the way to paying for it.
-  const selling = (at === "main" && !!me) || (buying && (at === "sign-up" || at === "sign-in"));
+  const selling = (at === "main" && !!me) || (buying && (at === "sign-up" || at === "sign-in" || at === "code"));
 
   return (
     <Dialog open={view !== null} onOpenChange={(open) => { if (!open) show(null); }}>
@@ -213,6 +244,26 @@ export function PremiumModal({ view, setView, me, onChange }: {
               <p className={styles.switch}>
                 {at === "sign-up" ? "Already have an account? " : "New here? "}
                 <button type="button" disabled={busy} onClick={() => show(at === "sign-up" ? "sign-in" : "sign-up", buying)}>{at === "sign-up" ? "Sign in" : "Create an account"}</button>
+              </p>
+            </>
+          )}
+
+          {at === "code" && waiting && (
+            <>
+              <DialogDescription className={styles.intro}>We sent a 6-digit code to <strong>{waiting.email}</strong>. It works for 10 minutes.</DialogDescription>
+              <form className={styles.form} onSubmit={submitCode} noValidate>
+                <label htmlFor="email-code">Code</label>
+                <input id="email-code" name="code" className={styles.code} inputMode="numeric" autoComplete="one-time-code" maxLength={12} autoFocus
+                  aria-invalid={!!error} aria-describedby={error ? "code-error" : "code-hint"} />
+                {error ? <p id="code-error" className={styles.error} role="alert">{error}</p>
+                  : <p id="code-hint" className={styles.hint} role="status">{resent ? "We sent a new code. The old one no longer works." : "Can’t find it? Look in your spam folder."}</p>}
+                <button className={`button ${styles.primary}`} disabled={busy}>
+                  {busy ? "One moment" : !waiting.signingUp || !buying ? "Confirm" : <>Confirm, then pay ${plan?.price} <ArrowRight size={18} aria-hidden /></>}
+                </button>
+              </form>
+              <p className={styles.switch}>
+                <button type="button" disabled={busy} onClick={resend}>Send a new code</button> or{" "}
+                <button type="button" disabled={busy} onClick={() => show(waiting.signingUp ? "sign-up" : "sign-in", buying)}>use another email</button>
               </p>
             </>
           )}

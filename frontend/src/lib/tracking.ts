@@ -5,7 +5,7 @@ export type TrackedEvent =
   | "company_link_clicked" | "contact_clicked" | "email_signup_completed"
   // Accounts and premium
   | "premium_modal_opened" | "plan_selected" | "checkout_started" | "premium_purchased" | "checkout_failed" | "renewal_changed"
-  | "signed_up" | "signed_in" | "signed_out"
+  | "email_code_sent" | "signed_up" | "signed_in" | "signed_out"
   // Brand ads
   | "ad_clicked" | "ad_form_opened" | "ad_checkout_started" | "ad_purchased";
 

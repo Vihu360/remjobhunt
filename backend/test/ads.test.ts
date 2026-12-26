@@ -23,6 +23,7 @@ Object.assign(process.env, {
 });
 const { prisma } = await import("../src/db.ts");
 const { AccountError } = await import("../src/accounts.ts");
+const { mail } = await import("../src/email.ts");
 const { adFormRoutes, adLink, adRoutes, imageType } = await import("../src/ads.ts");
 const { accountRoutes } = await import("../src/account-routes.ts");
 const { handleWebhook } = await import("../src/payments.ts");
@@ -85,7 +86,13 @@ test("an ad can go without a website", async (t) => {
 test("an ad bought while signed in is listed on the account, once it's paid for", async (t) => {
   if ((await call("/api/ads")).data.ads.length >= 4) return t.skip("every slot is taken");
   const post = (path: string, body: unknown, cookie = "") => fetch(url(path), { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify(body) });
-  const cookie = (await post("/api/account/sign-up", { email: OWNER, password: "a long password" })).headers.get("set-cookie")!.split(";")[0];
+  const signUp = async (who: { email: string; password: string }) => {
+    let code = "";
+    mail.sendCode = async (_email, sent) => { code = sent; };
+    const { confirm } = await (await post("/api/account/sign-up", who)).json() as any;
+    return (await post("/api/account/confirm", { ticket: confirm.ticket, code })).headers.get("set-cookie")!.split(";")[0];
+  };
+  const cookie = await signUp({ email: OWNER, password: "a long password" });
   const mine = async () => (await (await fetch(url("/api/account"), { headers: { cookie } })).json() as any).account.ads;
   assert.equal((await post("/api/ads", good, cookie)).status, 201);
   const id = checkouts.pop()!.metadata.ad_id;
@@ -95,7 +102,7 @@ test("an ad bought while signed in is listed on the account, once it's paid for"
   const edit = (change: Record<string, unknown>, as = cookie) => post(`/api/ads/${id}/edit`, { name: "Acme 2", description: "New words", link: "", ...change }, as);
   const [before] = await mine();
   assert.equal((await edit({}, "")).status, 401, "signed out");
-  const other = (await post("/api/account/sign-up", { email: `other-${OWNER}`, password: "a long password" })).headers.get("set-cookie")!.split(";")[0];
+  const other = await signUp({ email: `other-${OWNER}`, password: "a long password" });
   assert.equal((await edit({}, other)).status, 404, "someone else's");
   for (const bad of [{ name: "" }, { link: "javascript:alert(1)" }, { image: `data:image/png;base64,${Buffer.from("<svg>").toString("base64")}` }]) assert.equal((await edit(bad)).status, 400);
   assert.equal((await mine())[0].name, "Acme", "none of those changed it");

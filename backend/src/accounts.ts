@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import type { Request, Response } from "express";
 import { prisma } from "./db.ts";
-import { Prisma, type Account } from "./generated/prisma/client.ts";
+import type { Account } from "./generated/prisma/client.ts";
 
 /** Sign-up, sign-in and the cookie that keeps someone signed in. */
 
@@ -50,16 +50,11 @@ export class AccountError extends Error {
   }
 }
 
+/** The password to save for a new account, once its email address is confirmed (email-codes.ts). */
 export async function signUp(email: string, password: string) {
-  const passwordHash = await hashPassword(password);
-  try {
-    return await prisma.account.create({ data: { email, passwordHash } });
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      throw new AccountError(409, "There’s already an account with this email. Sign in instead.");
-    }
-    throw error;
-  }
+  const existing = await prisma.account.findUnique({ where: { email } });
+  if (existing?.emailVerifiedAt) throw new AccountError(409, "There’s already an account with this email. Sign in instead.");
+  return hashPassword(password);
 }
 
 export async function signIn(email: string, password: string) {

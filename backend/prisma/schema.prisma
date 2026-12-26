@@ -307,19 +307,19 @@ model Job {
   /// Copied from companies so the search column can include it.
   companyName String @map("company_name")
 
-  title          String
-  category       Category
-  employmentType String?  @map("employment_type")
+  title           String
+  category        Category
+  employmentType  String?  @map("employment_type")
   /// An internship, by its title or employmentType.
-  internship     Boolean  @default(false)
+  internship      Boolean  @default(false)
   /// Fewest years of experience asked for, read from the title and description. 0: none needed. Null: not stated.
-  experienceYears Int?    @map("experience_years") @db.SmallInt
+  experienceYears Int?     @map("experience_years") @db.SmallInt
   /// The application page its board gives, often on the hiring system. Always https.
-  applyUrl       String   @map("apply_url")
+  applyUrl        String   @map("apply_url")
   /// The job's page on the company's own website, found there by the job's id. Shown before applyUrl. Imports leave it alone.
-  companyApplyUrl String? @map("company_apply_url")
+  companyApplyUrl String?  @map("company_apply_url")
   /// Plain text: one paragraph, or "• item", per line.
-  description    String   @default("")
+  description     String   @default("")
 
   /// Remote, hybrid (some days at an office) or on-site.
   workplace    Workplace @default(remote)
@@ -470,7 +470,7 @@ model Ad {
   liveUntil      DateTime? @map("live_until") @db.Timestamptz
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
-  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   account Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
 
@@ -562,14 +562,16 @@ model HiringContact {
 
 /// Someone who signed up, to buy premium.
 model Account {
-  id             BigInt   @id @default(autoincrement())
+  id              BigInt    @id @default(autoincrement())
   /// Stored lowercased.
-  email          String   @unique
+  email           String    @unique
   /// scrypt, with its salt: see src/accounts.ts.
-  passwordHash   String   @map("password_hash")
+  passwordHash    String    @map("password_hash")
   /// Their customer at Dodo Payments, made at their first checkout.
-  dodoCustomerId String?  @unique @map("dodo_customer_id")
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  dodoCustomerId  String?   @unique @map("dodo_customer_id")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  /// When they entered a code emailed to them. Null for accounts from before codes, asked for one at their next sign-in.
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz
 
   sessions      AccountSession[]
   subscriptions Subscription[]
@@ -580,6 +582,26 @@ model Account {
 }
 
 /// A signed-in browser.
+/// A code emailed to confirm an address: see src/email-codes.ts. Kept for a day.
+model EmailCode {
+  id           BigInt    @id @default(autoincrement())
+  /// SHA-256 of the secret kept by the browser that asked. A code sent again has the same one.
+  ticketHash   String    @map("ticket_hash")
+  email        String
+  /// The password of the account to make. Null when the code finishes a sign-in.
+  passwordHash String?   @map("password_hash")
+  codeHash     String    @map("code_hash")
+  /// SHA-256 of the visitor's IP address, to limit how many codes they ask for.
+  visitor      String
+  tries        Int       @default(0)
+  usedAt       DateTime? @map("used_at") @db.Timestamptz
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([ticketHash])
+  @@index([createdAt])
+  @@map("email_codes")
+}
+
 model AccountSession {
   /// SHA-256 of the token in the browser's cookie: the token itself isn't saved.
   tokenHash String   @id @map("token_hash")

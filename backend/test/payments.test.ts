@@ -35,6 +35,7 @@ Object.assign(process.env, {
 const { prisma } = await import("../src/db.ts");
 const { accountRoutes, webhookRoute } = await import("../src/account-routes.ts");
 const { AccountError } = await import("../src/accounts.ts");
+const { mail } = await import("../src/email.ts");
 const { givesPremium } = await import("../src/payments.ts");
 const { premiumGate } = await import("../src/premium.ts");
 
@@ -43,6 +44,8 @@ const onError: ErrorRequestHandler = (error, _req, res, _next) => {
 };
 const site = express().use(webhookRoute).use(express.json()).use(premiumGate).use(accountRoutes)
   .get("/job", (_req, res) => { res.json({ applyUrl: "https://acme.com/apply" }); }).use(onError).listen(0);
+let code = "";
+mail.sendCode = async (_email, sent) => { code = sent; };
 const email = `test-${run}@example.com`;
 let cookie = "";
 
@@ -63,6 +66,7 @@ function webhook(type: string, id: string, secret = SECRET) {
 before(() => new Promise((resolve) => { if (site.listening) resolve(undefined); else site.once("listening", resolve); }));
 after(async () => {
   await prisma.account.deleteMany({ where: { email } });
+  await prisma.emailCode.deleteMany({ where: { email } });
   await prisma.$disconnect();
   site.close();
   fake.close();
@@ -71,8 +75,9 @@ after(async () => {
 test("signing up starts a session, with no premium yet", async () => {
   assert.equal((await call("/api/checkout", { plan: "1-month" })).status, 401);
   assert.equal((await call("/api/account/sign-up", { email, password: "short" })).status, 400);
-  const { status, setCookie, data } = await call("/api/account/sign-up", { email: email.toUpperCase(), password: "correct horse" });
-  assert.equal(status, 201);
+  const { confirm } = (await call("/api/account/sign-up", { email: email.toUpperCase(), password: "correct horse" })).data;
+  const { status, setCookie, data } = await call("/api/account/confirm", { ticket: confirm.ticket, code });
+  assert.equal(status, 200);
   assert.match(setCookie, /HttpOnly/);
   assert.match(setCookie, /SameSite=Lax/);
   assert.deepEqual([data.account.email, data.premium], [email, false]);

@@ -1,6 +1,7 @@
 import express, { Router, type Request } from "express";
 import { z } from "zod";
 import { AccountError, endSession, signedIn, signIn, signUp, startSession } from "./accounts.ts";
+import { resendCode, sendCode, useCode } from "./email-codes.ts";
 import type { Account } from "./generated/prisma/client.ts";
 import { accountView, BadSignature, handleWebhook, paymentsReady, PLANS, refreshSubscriptions, setRenewal, startCheckout } from "./payments.ts";
 import { isPremium } from "./premium.ts";
@@ -24,6 +25,9 @@ export const webhookRoute = Router().post("/api/webhooks/dodo", express.raw({ ty
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 const newAccount = z.object({ email, password: z.string().min(8).max(200) });
 const credentials = z.object({ email, password: z.string().min(1).max(200) });
+const ticket = z.string().regex(/^[0-9a-f]{64}$/);
+/** Pasted with a space in the middle, it's still the code. */
+const confirmation = z.object({ ticket, code: z.string().max(20).transform((v) => v.replace(/\s/g, "")).pipe(z.string().regex(/^\d{6}$/)) });
 const checkout = z.object({
   plan: z.enum(PLANS.map((p) => p.id)),
   /** A page of this site: one slash first, so it can't name another site. */
@@ -58,6 +62,9 @@ async function me(req: Request, account: Account | null) {
   return { account: view, premium, savedJobs, plans, paymentsReady: paymentsReady() };
 }
 
+/** The visitor's address, as Vercel passes it on. Someone calling the API directly can make one up: PER_HOUR.all in email-codes.ts still holds. */
+const visitorOf = (req: Request) => req.get("x-forwarded-for")?.split(",")[0].trim() || req.ip || "unknown";
+
 export const accountRoutes = Router();
 
 accountRoutes.get("/api/account", async (req, res) => {
@@ -70,15 +77,35 @@ accountRoutes.post("/api/account/sign-up", async (req, res) => {
     const badEmail = body.error.issues.some((i) => i.path[0] === "email");
     throw new AccountError(400, badEmail ? "Enter a full email address, like name@example.com." : "Use a password of at least 8 characters.");
   }
-  const account = await signUp(body.data.email, body.data.password);
+  const passwordHash = await signUp(body.data.email, body.data.password);
+  // The account is made once the code comes back.
+  res.status(202).json({ confirm: { email: body.data.email, ticket: await sendCode({ email: body.data.email, passwordHash, visitor: visitorOf(req) }) } });
+});
+
+/** The code from the email, with the ticket the sign-up or sign-in answered with. */
+accountRoutes.post("/api/account/confirm", async (req, res) => {
+  const body = confirmation.safeParse(req.body);
+  if (!body.success) throw new AccountError(400, "Enter the 6-digit code from the email.");
+  const account = await useCode(body.data.ticket, body.data.code);
   await startSession(res, account);
-  res.status(201).json(await me(req, account));
+  res.json(await me(req, account));
+});
+
+accountRoutes.post("/api/account/resend", async (req, res) => {
+  const body = z.object({ ticket }).safeParse(req.body);
+  if (!body.success) throw new AccountError(400, "This took too long. Start again.");
+  await resendCode(body.data.ticket, visitorOf(req));
+  res.status(202).json({ ok: true });
 });
 
 accountRoutes.post("/api/account/sign-in", async (req, res) => {
   const body = credentials.safeParse(req.body);
   if (!body.success) throw new AccountError(400, "Enter your email and password.");
   const account = await signIn(body.data.email, body.data.password);
+  if (!account.emailVerifiedAt) {
+    res.status(202).json({ confirm: { email: account.email, ticket: await sendCode({ email: account.email, passwordHash: null, visitor: visitorOf(req) }) } });
+    return;
+  }
   await startSession(res, account);
   res.json(await me(req, account));
 });

@@ -61,7 +61,7 @@ Commands, from `backend/` or with `-w backend`:
 (`applyUrl`, `fullDescription`, `founders`, `founderPosts`, and a company's `website` and `careersUrl`). Every JSON answer goes through it: without premium those fields are null, and `locked` names the ones that
 had something in them. To make something else premium, add its field name. `IS_PREMIUM=true` in `backend/.env` gives premium to everyone, for trying it locally.
 
-People sign up with an email and password (`accounts.ts`, `account-routes.ts`) and pay through [Dodo Payments](https://docs.dodopayments.com) (`payments.ts`).
+People sign up with an email, a password and a code emailed to them (see "Email codes"; `accounts.ts`, `account-routes.ts`) and pay through [Dodo Payments](https://docs.dodopayments.com) (`payments.ts`).
 To turn payments on:
 
 1. Copy a test mode API key from the Dodo dashboard into `DODO_PAYMENTS_API_KEY` in `backend/.env`.
@@ -70,6 +70,13 @@ To turn payments on:
    Locally, `dodo wh listen` (Dodo's CLI) passes webhooks on. Paying works without one, because coming back from the checkout asks Dodo, but renewals, cancellations and refunds need it.
 4. Restart, and pay with the test card 4242 4242 4242 4242, expiry 06/32, CVV 123.
 5. To go live: `DODO_PAYMENTS_ENVIRONMENT=live_mode`, `SITE_URL` set to the https address, and a live key, webhook and products (clear the test product ids, then run step 2 again).
+
+### Email codes
+
+An account is made once the person enters the 6-digit code sent to their email address (`email-codes.ts`). Accounts from before codes are asked for one at their next sign-in. A code works once, for 10 minutes and 5 tries; another can be asked for after a minute.
+At most 5 emails an hour go to one address, 20 to one visitor and 200 in all.
+
+[MSG91](https://docs.msg91.com/email/send-email) sends them (`email.ts`), from `no-reply@` the domain in `MSG91_EMAIL_DOMAIN`, which has to be verified there. The words are in its template, `MSG91_OTP_TEMPLATE_ID`, which takes `otp` and `company_name`. All three settings go in `backend/.env`. Without them the code is printed in the API's log when `SITE_URL` isn't https, and nobody can sign up when it is.
 
 ### Brand ads
 

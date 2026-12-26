@@ -29,6 +29,11 @@ export interface Me {
   paymentsReady: boolean;
 }
 
+/** The answer to a sign-up, or to a first sign-in: a code was emailed, and goes back with the ticket. */
+export interface Confirm {
+  confirm: { email: string; ticket: string };
+}
+
 /** Calls the API, throwing a sentence to show when it refuses. */
 export async function request<T>(path: string, body?: unknown): Promise<T> {
   let response: Response;
