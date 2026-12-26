@@ -24,10 +24,10 @@ const PROMISES = [
   { question: "Who is hiring?", answer: "The company itself. RemjobHunt isn’t a recruiter: every job comes from the hiring company, and you apply on its own site." },
   { question: "Where can I work from?", answer: "Each job names the countries or regions the company hires in, or says it hires anywhere in the world. Pick your country in the filters to see only the jobs open to you." },
   { question: "What do the jobs pay?", answer: "The card shows the range in the company’s currency whenever the company publishes one. You can also sort by highest pay, or compare typical pay by role on our salaries page." },
-  { question: "How is it different from other job boards?", answer: "Companies don’t pay to be listed here. We collect jobs from their careers pages, hide repeats of the same role, and remove jobs once they close or are 15 days old." },
+  { question: "How is it different from other job boards?", answer: "Jobs link directly to the company’s own hiring page. We collect them from careers pages, hide repeats of the same role, and remove jobs once they close or are 15 days old." },
 ];
 
-const TICKS = ["No account needed to search", "Nothing older than 15 days", "Companies don’t pay to be listed"];
+const TICKS = ["No account needed to search", "Nothing older than 15 days", "Direct links to company hiring pages"];
 
 /** The same for everyone. An old address with a search or filter on it goes to /jobs: redirects in next.config.ts. */
 export default function Home() {
