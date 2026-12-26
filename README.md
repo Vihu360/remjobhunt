@@ -210,7 +210,26 @@ The frontend goes on Vercel. The API and Postgres run on one server from `docker
 - Redis holds copies of the lists already worked out (`backend/src/remember.ts`), so the site stays fast after a deploy: at most 128 MB, in memory only. Answers from other list code are never reused. Without it, or while it's down, the API asks the database. Empty it: `docker exec remjobhunt-redis-1 redis-cli flushall`.
 - For a first start on a new server, `docker compose -f docker-compose.prod.yml up -d db`, then `./deploy.sh`.
 - Only the API's port is published (4000, or `API_PORT`). Postgres and Redis are reachable only by the API.
+- `REVALIDATE_SECRET`, the same long random text on Vercel and in `backend/.env`, lets the API tell the site when jobs or ads changed. See "What the site keeps".
 - On Vercel, set `API_URL` to the API's public address. It's read at build time too, so redeploy after changing it.
+
+## What the site keeps
+
+Pages are the same for everyone, so they can be kept and shared. Nothing about the visitor goes into them: `frontend/src/lib/public-api.ts` reads the API without a cookie and drops premium fields. What premium adds is asked for by the browser of someone who has it (`lib/unlocked.ts`), and the API decides what they get. Those answers are `no-store`.
+
+| Page | Kept | Renewed |
+| --- | --- | --- |
+| Home, `/places` | whole | after each import, or an hour |
+| Salaries, report | whole | 6 hours |
+| `/remote-jobs/…` | all but the list of jobs, which is read each time | 6 hours; ads when they change |
+| `/jobs`, `/jobs/…`, `/companies/…`, one place | the frame around it (header, ads, country list) | 6 hours; ads when they change |
+| Blog, about | whole | when the site is published |
+
+`lib/cached.ts` sets the times. After an import, and when an ad goes up, changes or comes down, the API posts to `/revalidate` (`backend/src/site.ts`).
+
+A job's or company's page isn't kept one by one on purpose: most are opened once a day, and each stored copy is charged for on Vercel. To change that, add `generateStaticParams` and `export const ensureStatic = "navigation"` to the page and read the job through `lib/cached.ts`.
+
+A job that's gone answers search engines and link previews with a real 404 (`htmlLimitedBots` in `next.config.ts`). A browser has been sent the page's frame by the time we know, so it gets 200, a short "no longer listed" page and `noindex`.
 
 ## Analytics
 

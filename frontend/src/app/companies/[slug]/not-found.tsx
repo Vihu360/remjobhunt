@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { Mascot } from "@/components/mascot";
+import { SITE_NAME } from "@/lib/site";
 import styles from "./page.module.css";
+
+export const metadata = { title: `Company not found · ${SITE_NAME}`, robots: { index: false } };
 
 export default function CompanyNotFound() {
   return (
