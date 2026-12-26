@@ -4,6 +4,7 @@ import { z } from "zod";
 import { AccountError, signedIn, SITE_URL } from "./accounts.ts";
 import { prisma } from "./db.ts";
 import type { Ad } from "./generated/prisma/client.ts";
+import { perVisitor } from "./limits.ts";
 import { dodo } from "./payments.ts";
 
 /**
@@ -137,7 +138,8 @@ function readImage(dataUrl: string) {
 /** Filling in and editing an ad. These carry an image, so they go before the site's express.json(), which takes 10 KB. */
 export const adFormRoutes = Router();
 
-adFormRoutes.post("/api/ads", express.json({ limit: "500kb" }), async (req, res) => {
+// Limited before the image is read.
+adFormRoutes.post("/api/ads", perVisitor(15, 60), express.json({ limit: "500kb" }), async (req, res) => {
   const { image, ...ad } = parse(newAd, req.body);
   const picture = readImage(image);
   if (!adsReady()) throw new AccountError(503, "Payments aren’t open yet. Check back soon.");
@@ -191,6 +193,7 @@ adRoutes.get("/api/ads/:id/image", async (req, res) => {
   res.send(Buffer.from(ad.image));
 });
 
+adRoutes.post("/api/ads/:token/refresh", perVisitor(60, 15));
 /** Where an ad stands, asking Dodo first: right after paying, its webhook may not have come yet. */
 adRoutes.post("/api/ads/:token/refresh", async (req, res) => {
   let ad = await adByToken(req.params.token);

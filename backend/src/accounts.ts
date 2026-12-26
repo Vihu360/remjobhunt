@@ -1,7 +1,11 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import type { Request, Response } from "express";
 import { prisma } from "./db.ts";
+import { AccountError } from "./errors.ts";
 import type { Account } from "./generated/prisma/client.ts";
+import { gate } from "./limits.ts";
+
+export { AccountError };
 
 /** Sign-up, sign-in and the cookie that keeps someone signed in. */
 
@@ -13,9 +17,11 @@ export const SITE_URL = new URL(process.env.SITE_URL || "http://localhost:3000")
 
 // Passwords. scrypt with 32 MB of memory and three passes, as OWASP advises.
 const COST = { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
-const derive = (password: string, salt: Buffer) => new Promise<Buffer>((resolve, reject) => {
+/** Two at a time, so a flood of sign-ins can't take the server's memory. */
+const inTurn = gate(2, 40);
+const derive = (password: string, salt: Buffer) => inTurn(() => new Promise<Buffer>((resolve, reject) => {
   scrypt(password.normalize("NFKC"), salt, 32, COST, (error, key) => (error ? reject(error) : resolve(key)));
-});
+}));
 
 async function hashPassword(password: string) {
   const salt = randomBytes(16);
@@ -39,15 +45,6 @@ function tooManyWrong(email: string) {
 function countWrong(email: string) {
   const entry = wrong.get(email) ?? { count: 0, since: Date.now() };
   wrong.set(email, { ...entry, count: entry.count + 1 });
-}
-
-/** Something the person can put right, with the sentence to show them. */
-export class AccountError extends Error {
-  status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
 }
 
 /** The password to save for a new account, once its email address is confirmed (email-codes.ts). */

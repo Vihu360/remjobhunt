@@ -19,6 +19,7 @@ import { discoverWorkingNomads } from "./import/workingnomads.ts";
 import { importJobs } from "./import/run.ts";
 import { BadCursor, CATEGORIES, countriesWithJobs, EXPERIENCE, getJob, jobsById, POSTED_WITHIN, searchJobs, shown, sitemapJobs, sitemapSummary, summary, type Experience, type PostedWithin } from "./jobs.ts";
 import { insight, report } from "./insights.ts";
+import { perVisitor } from "./limits.ts";
 import { cityPlace, countryPlace, places } from "./places.ts";
 import { premiumGate } from "./premium.ts";
 import { addSubscriber } from "./subscribers.ts";
@@ -68,7 +69,7 @@ const jobQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(30),
   cursor: z.string().max(200).optional(),
   /** Rows to skip, for numbered pages. Ignored with a cursor. */
-  offset: z.coerce.number().int().min(0).max(100_000).optional(),
+  offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
 });
 
 const companyQuery = z.object({
@@ -203,7 +204,7 @@ app.get("/api/sitemap/jobs/:file", async (req, res) => {
   res.json({ jobs: await sitemapJobs(file.data) });
 });
 
-app.post("/api/subscribers", async (req, res) => {
+app.post("/api/subscribers", perVisitor(20, 60), async (req, res) => {
   const body = subscription.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: "Enter a full email address, like name@example.com." });

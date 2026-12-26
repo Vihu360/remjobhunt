@@ -1,4 +1,5 @@
 import { prisma } from "./db.ts";
+import { gate } from "./limits.ts";
 import { remember } from "./remember.ts";
 import { Prisma } from "./generated/prisma/client.ts";
 import { citiesOf, COUNTRIES, parseLocation, regionsOf, type Region } from "./geo.ts";
@@ -375,7 +376,9 @@ const searchCache = remember<Awaited<ReturnType<typeof runSearch>>>({ name: "job
 type CategoryCount = { category: CategoryId | null; n: number };
 const countCache = remember<CategoryCount[]>({ name: "counts", ...KEPT });
 
-export const searchJobs = (query: JobQuery) => searchCache.get(JSON.stringify(query), () => runSearch(query));
+/** Each new search asks the database twice, and it has 10 connections for everything: three at a time leaves room for the rest. */
+const inTurn = gate(3, 60);
+export const searchJobs = (query: JobQuery) => searchCache.get(JSON.stringify(query), () => inTurn(() => runSearch(query)));
 
 async function runSearch(query: JobQuery) {
   const search = query.q ? splitSearch(query.q) : null;

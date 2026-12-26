@@ -76,7 +76,7 @@ export function parseCompanyFilters(get: (key: string) => string | string[] | nu
     q: one("q").slice(0, 100),
     category: CATEGORIES.find((c) => c.id === one("category"))?.id ?? "",
     sort: one("sort") in COMPANY_SORTS ? (one("sort") as CompanySort) : "jobs",
-    page: Number.isInteger(page) && page >= 1 && page <= 500 ? page : 1,
+    page: Number.isInteger(page) && page >= 1 && page <= 2000 ? page : 1,
   };
 }
 

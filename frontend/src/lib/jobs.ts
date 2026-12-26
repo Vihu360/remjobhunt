@@ -212,6 +212,9 @@ export interface JobFilters {
 
 export const NO_FILTERS: JobFilters = { q: "", company: "", city: "", category: "", country: [], anywhere: false, posted: "", workplace: [], kind: "", experience: [], sort: "newest", page: 1 };
 
+/** The last page the API gives: it skips up to a million jobs. */
+const MAX_PAGE = 1_000_000 / PAGE_SIZE;
+
 /** Reads filters from the URL, dropping anything the API would reject. */
 export function parseFilters(get: (key: string) => string | string[] | null | undefined): JobFilters {
   const one = (key: string) => {
@@ -231,7 +234,7 @@ export function parseFilters(get: (key: string) => string | string[] | null | un
     kind: one("kind") === "job" || one("kind") === "internship" ? (one("kind") as Kind) : "",
     experience: EXPERIENCE_STEPS.filter((e) => one("experience").split(",").includes(e)),
     sort: one("sort") === "pay" ? "pay" : "newest",
-    page: Number.isInteger(page) && page >= 1 && page <= 2000 ? page : 1,
+    page: Number.isInteger(page) && page >= 1 && page <= MAX_PAGE ? page : 1,
   };
 }
 

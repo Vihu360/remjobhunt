@@ -4,6 +4,7 @@ import { AccountError, endSession, signedIn, signIn, signUp, startSession } from
 import { resendCode, sendCode, useCode } from "./email-codes.ts";
 import type { Account } from "./generated/prisma/client.ts";
 import { accountView, BadSignature, handleWebhook, paymentsReady, PLANS, refreshSubscriptions, setRenewal, startCheckout } from "./payments.ts";
+import { perVisitor, visitorOf } from "./limits.ts";
 import { isPremium } from "./premium.ts";
 import { savedJobIds, saveJobs, unsaveJob } from "./saved.ts";
 
@@ -62,10 +63,12 @@ async function me(req: Request, account: Account | null) {
   return { account: view, premium, savedJobs, plans, paymentsReady: paymentsReady() };
 }
 
-/** The visitor's address, as Vercel passes it on. Someone calling the API directly can make one up: PER_HOUR.all in email-codes.ts still holds. */
-const visitorOf = (req: Request) => req.get("x-forwarded-for")?.split(",")[0].trim() || req.ip || "unknown";
-
 export const accountRoutes = Router();
+
+// Passwords and codes: enough for someone who keeps mistyping, or a few people behind one address.
+accountRoutes.post(["sign-up", "sign-in", "confirm", "resend"].map((step) => `/api/account/${step}`), perVisitor(40, 15));
+// Each asks Dodo.
+accountRoutes.post(["/api/account/refresh", "/api/account/renewal", "/api/checkout"], perVisitor(60, 15));
 
 accountRoutes.get("/api/account", async (req, res) => {
   res.json(await me(req, await signedIn(req)));

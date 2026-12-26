@@ -78,6 +78,12 @@ At most 5 emails an hour go to one address, 20 to one visitor and 200 in all.
 
 [MSG91](https://docs.msg91.com/email/send-email) sends them (`email.ts`), from `no-reply@` the domain in `MSG91_EMAIL_DOMAIN`, which has to be verified there. The words are in its template, `MSG91_OTP_TEMPLATE_ID`, which takes `otp` and `company_name`. All three settings go in `backend/.env`. Without them the code is printed in the API's log when `SITE_URL` isn't https, and nobody can sign up when it is.
 
+### Limits
+
+`backend/src/limits.ts` keeps one visitor, or a flood of requests, from using up the server. Each visitor gets 40 sign-ins, sign-ups and codes in 15 minutes, 60 payment checks in 15 minutes, 15 ads and 20 newsletter sign-ups an hour.
+For everyone together, two passwords are checked and three new searches run at a time; the rest wait their turn, and past that get "very busy" (503).
+The visitor's address comes from the site in `x-visitor` (`frontend/src/proxy.ts`). A new route with `perVisitor` has to be added to the `matcher` there, or all visitors share a few addresses. `frontend/next.config.ts` sets the site's security headers.
+
 ### Brand ads
 
 The jobs page (under the search) and every job page (above the description) show the same 4 ad slots, $45 each for 30 days, paid once (`AD_PRICE` and `AD_DAYS` in `ads.ts`). A brand fills in its name, image, description and website and pays through Dodo;
