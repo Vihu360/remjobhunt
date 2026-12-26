@@ -72,8 +72,10 @@ export function JobBoardSkeleton() {
         </div>
         <div className={board.board}>
           <div className={board.sidebar}>
-            <p className={board.filterHeader}><SlidersHorizontal size={18} /> Filters</p>
-            <p className={styles.mobileBar}><SlidersHorizontal size={18} /> Filters</p>
+            <div className={board.filterBar}>
+              <p className={board.filterHeader}><SlidersHorizontal size={18} /> Filters</p>
+              <p className={styles.mobileBar}><SlidersHorizontal size={18} /> Filters</p>
+            </div>
             <div className={styles.filterRows}>
               {[70, 55, 80, 60, 75, 50, 65, 58].map((w, i) => (
                 <div key={i} className={styles.row}><Bone width={16} style={{ height: 16, borderRadius: 4 }} /><Bone width={`${w}%`} /></div>
