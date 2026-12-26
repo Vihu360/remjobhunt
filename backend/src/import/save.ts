@@ -199,11 +199,26 @@ export async function saveBoardJobs(board: Board, origin: Origin, jobs: Imported
 
 /** How long a board may keep failing before its jobs are taken off the site. */
 export const FAILING_HOURS = 48;
+/** Fewer boards than this on a hiring system can't tell an outage from a company that left. */
+const OUTAGE_BOARDS = 5;
+
+/**
+ * Whether a whole hiring system is down or refusing us, rather than one company's board gone: at most
+ * half the boards we have ever read there answered in the last FAILING_HOURS.
+ */
+async function systemDown(tx: Tx, ats: Board["ats"]) {
+  const known = { ats, active: true, lastOkAt: { not: null } };
+  const boards = await tx.board.count({ where: known });
+  if (boards < OUTAGE_BOARDS) return false;
+  const answering = await tx.board.count({ where: { ...known, lastOkAt: { gte: new Date(Date.now() - FAILING_HOURS * 3_600_000) } } });
+  return answering * 2 <= boards;
+}
 
 /**
  * A board read that failed: its jobs stay as they were, so one bad read doesn't empty a company.
  * After FAILING_HOURS without a good read (a deleted board, a company that moved hiring system)
- * its jobs are closed. They open again if the board comes back.
+ * its jobs are closed. They open again if the board comes back. While its whole hiring system is down
+ * nothing is closed: the jobs are most likely still open, and the site stops showing them after SHOW_DAYS anyway.
  */
 export async function saveBoardFailure(board: Board, origin: Origin, error: string) {
   return inTurn(() => prisma.$transaction(async (tx) => {
@@ -211,6 +226,7 @@ export async function saveBoardFailure(board: Board, origin: Origin, error: stri
     await tx.board.update({ where: { id: row.id }, data: { lastCheckedAt: new Date(), lastOk: false, lastError: error.slice(0, 500) } });
     const since = row.lastOkAt ?? row.createdAt;
     if (Date.now() - since.getTime() < FAILING_HOURS * 3_600_000) return { closed: 0 };
+    if (await systemDown(tx, board.ats)) return { closed: 0 };
     const closed = await tx.job.updateMany({ where: { boardId: row.id, closedAt: null }, data: { closedAt: new Date() } });
     return { closed: closed.count };
   }, { maxWait: 60_000 }));
