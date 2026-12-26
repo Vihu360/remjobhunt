@@ -1,6 +1,7 @@
 import { prisma } from "./db.ts";
 import { Prisma } from "./generated/prisma/client.ts";
 import { CATEGORIES, SHOWN_SQL, type CategoryId, type Workplace } from "./jobs.ts";
+import { remember } from "./remember.ts";
 
 /** Every company we follow, with the jobs the site shows, for the company directory and each company's page. */
 
@@ -54,8 +55,13 @@ const ORDER: Record<CompanySort, Prisma.Sql> = {
   name: Prisma.sql`lower(c.name), c.id`,
 };
 
+/** Each page of the directory: it reads every job shown, and changes little between imports. */
+const pages = remember<Awaited<ReturnType<typeof readCompanies>>>({ fresh: 5 * 60_000, keep: 3 * 3_600_000, max: 150 });
+
 /** One page of companies, hiring now or not, with how many there are in all and per type of work they're hiring for. */
-export async function listCompanies(query: CompanyQuery) {
+export const listCompanies = (query: CompanyQuery) => pages.get(JSON.stringify(query), () => readCompanies(query));
+
+async function readCompanies(query: CompanyQuery) {
   const q = query.q ? searchText(query.q) : "";
   const named = q ? Prisma.sql`c.name ILIKE ${`%${q}%`}` : Prisma.sql`TRUE`;
 
@@ -68,20 +74,25 @@ export async function listCompanies(query: CompanyQuery) {
                array_agg(DISTINCT workplace) AS workplaces
         FROM open GROUP BY company_id
       ),
-      -- The page is picked first, so types of work are looked up only for the companies on it.
+      -- The page is picked first, so texts and types of work are read only for the companies on it.
       page AS (
-        SELECT c.id, c.slug, c.name, c.logo_url, c.description, o.jobs, o.latest, o.anywhere, o.workplaces,
+        SELECT c.id, o.jobs, o.latest, o.anywhere, o.workplaces,
                row_number() OVER (ORDER BY ${ORDER[query.sort]}) AS position
         FROM companies c LEFT JOIN o ON o.company_id = c.id
         WHERE ${named}
           ${query.category ? Prisma.sql`AND c.id IN (SELECT company_id FROM per_category WHERE category = ${query.category})` : Prisma.empty}
         ORDER BY position
         LIMIT ${query.limit} OFFSET ${query.offset}
+      ),
+      -- All of the page's companies at once: one by one, each read every job shown again.
+      kinds AS (
+        SELECT company_id, array_agg(category ORDER BY n DESC, category) AS categories
+        FROM per_category WHERE company_id IN (SELECT id FROM page) GROUP BY company_id
       )
       SELECT c.slug, c.name, c.logo_url AS logo, left(c.description, 600) AS description,
-             COALESCE(c.jobs, 0) AS jobs, c.latest, COALESCE(c.anywhere, false) AS anywhere, COALESCE(c.workplaces, '{}') AS workplaces,
-             ARRAY(SELECT category FROM per_category p WHERE p.company_id = c.id ORDER BY p.n DESC, p.category) AS categories
-      FROM page c ORDER BY c.position`,
+             COALESCE(p.jobs, 0) AS jobs, p.latest, COALESCE(p.anywhere, false) AS anywhere, COALESCE(p.workplaces, '{}') AS workplaces,
+             COALESCE(k.categories, '{}') AS categories
+      FROM page p JOIN companies c ON c.id = p.id LEFT JOIN kinds k ON k.company_id = p.id ORDER BY p.position`,
     // Companies hiring per type of work, for the same search, before the type is applied.
     prisma.$queryRaw<{ category: CategoryId; n: number }[]>`
       SELECT j.category::text AS category, count(DISTINCT j.company_id)::int AS n

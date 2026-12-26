@@ -1,4 +1,5 @@
 import { prisma } from "./db.ts";
+import { remember } from "./remember.ts";
 import { Prisma } from "./generated/prisma/client.ts";
 import { citiesOf, COUNTRIES, parseLocation, regionsOf, type Region } from "./geo.ts";
 
@@ -366,25 +367,15 @@ export function filters(query: JobQuery, search: SearchParts | null) {
 const and = (parts: Prisma.Sql[]) => Prisma.join(parts, " AND ");
 
 /**
- * Each search's results for a minute, so paging and repeating a search don't run it again. Cleared on import.
+ * Each search's results, renewed after a minute, so paging and repeating a search don't run it again.
  */
-const SEARCH_TTL_MS = 60_000;
-const searchCache = new Map<string, { at: number; value: ReturnType<typeof runSearch> }>();
+const KEPT = { fresh: 60_000, keep: 30 * 60_000, max: 500 };
+const searchCache = remember<Awaited<ReturnType<typeof runSearch>>>(KEPT);
 /** Jobs of one type of work; null is all of them. */
 type CategoryCount = { category: CategoryId | null; n: number };
-const countCache = new Map<string, { at: number; value: Promise<CategoryCount[]> }>();
+const countCache = remember<CategoryCount[]>(KEPT);
 
-export function searchJobs(query: JobQuery) {
-  const key = JSON.stringify(query);
-  const hit = searchCache.get(key);
-  if (hit && Date.now() - hit.at < SEARCH_TTL_MS) return hit.value;
-  if (searchCache.size >= 500) searchCache.clear();
-  const value = runSearch(query);
-  // A failed search isn't kept.
-  value.catch(() => searchCache.delete(key));
-  searchCache.set(key, { at: Date.now(), value });
-  return value;
-}
+export const searchJobs = (query: JobQuery) => searchCache.get(JSON.stringify(query), () => runSearch(query));
 
 async function runSearch(query: JobQuery) {
   const search = query.q ? splitSearch(query.q) : null;
@@ -400,17 +391,11 @@ async function runSearch(query: JobQuery) {
   // Counts per type of work for the same filters, before the category is applied.
   // Run alongside the page's query: each reads the same rows. Every page of a search shares its counts.
   const { offset: _o, cursor: _c, limit: _l, category: _g, sort: _s, ...counted } = query;
-  const countKey = JSON.stringify(counted);
-  let counting = countCache.get(countKey);
-  if (!counting || Date.now() - counting.at >= SEARCH_TTL_MS) {
-    if (countCache.size >= 500) countCache.clear();
-    const value = run<CategoryCount>(Prisma.sql`${tables}
-      SELECT j.category::text AS category, count(*)::int AS n
-      FROM ${jobs} WHERE ${and([...where])} GROUP BY GROUPING SETS ((j.category), ())`);
-    value.catch(() => countCache.delete(countKey));
-    counting = { at: Date.now(), value };
-    countCache.set(countKey, counting);
-  }
+  // Built now: `where` gets more conditions below.
+  const countSql = Prisma.sql`${tables}
+    SELECT j.category::text AS category, count(*)::int AS n
+    FROM ${jobs} WHERE ${and([...where])} GROUP BY GROUPING SETS ((j.category), ())`;
+  const counting = countCache.get(JSON.stringify(counted), () => run<CategoryCount>(countSql));
 
   if (query.category) where.push(Prisma.sql`j.category = ${query.category}::"Category"`);
   const sortValue = query.sort === "pay" ? Prisma.sql`j.pay_sort` : Prisma.sql`j.posted_at`;
@@ -429,7 +414,7 @@ async function runSearch(query: JobQuery) {
     ORDER BY ${words ? Prisma.sql`${nameMatch} DESC,` : Prisma.empty} ${sortValue} DESC, j.id DESC
     LIMIT ${query.limit + 1}
     OFFSET ${query.cursor ? 0 : (query.offset ?? 0)}`);
-  const byCategory = new Map((await counting.value).map((r) => [r.category, r]));
+  const byCategory = new Map((await counting).map((r) => [r.category, r]));
 
   const page = rows.slice(0, query.limit);
   const last = page.at(-1);
@@ -577,13 +562,11 @@ export interface CountryCount {
 }
 
 /**
- * Every country with its job counts. Cached for ten minutes. The jobs are first grouped by where they hire, which
+ * Every country with its job counts. Renewed after ten minutes. The jobs are first grouped by where they hire, which
  * leaves under a thousand places to match with countries: matching every job with every country took seven seconds.
  */
-let countriesCache: { at: number; value: CountryCount[] } | null = null;
-export async function countriesWithJobs() {
-  if (countriesCache && Date.now() - countriesCache.at < 600_000) return countriesCache.value;
-  const value = await prisma.$queryRaw<CountryCount[]>`
+const countriesCache = remember<CountryCount[]>({ fresh: 600_000, keep: 3 * 3_600_000, max: 1 });
+export const countriesWithJobs = () => countriesCache.get("all", () => prisma.$queryRaw<CountryCount[]>`
     WITH places AS MATERIALIZED (
       SELECT j.countries, j.regions, count(*) AS n FROM jobs j WHERE ${SHOWN_SQL} GROUP BY j.countries, j.regions
     )
@@ -592,16 +575,22 @@ export async function countriesWithJobs() {
            coalesce(sum(p.n), 0)::int AS eligible
     FROM countries c
     LEFT JOIN places p ON c.code = ANY (p.countries) OR p.regions && c.regions
-    GROUP BY c.code ORDER BY c.name`;
-  countriesCache = { at: Date.now(), value };
-  return value;
+    GROUP BY c.code ORDER BY c.name`);
+
+/** After an import: answers are worked out again, each given as it was until then. */
+export function outdateCaches() {
+  searchCache.outdate();
+  countCache.outdate();
+  countriesCache.outdate();
+  summaryCache = null;
 }
 
+/** Forgets the answers, for tests. */
 export function clearCaches() {
   searchCache.clear();
   countCache.clear();
+  countriesCache.clear();
   summaryCache = null;
-  countriesCache = null;
 }
 
 /** Jobs in one sitemap file: under Google's limit of 50,000 URLs a file. */

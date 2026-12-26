@@ -1,6 +1,6 @@
 import { prisma } from "../db.ts";
 import type { Prisma } from "../generated/prisma/client.ts";
-import { clearCaches, shown, type Salary } from "../jobs.ts";
+import { outdateCaches, shown, type Salary } from "../jobs.ts";
 import { readBoard, type ImportedJob, type KnownJobs } from "./ats.ts";
 import { BOARDS, type Board } from "./companies.ts";
 import { companyIdentity, companyKey, loadResolutions, matchJobs, resolveCompanies, type DiscoverySource } from "./direct-boards.ts";
@@ -256,7 +256,7 @@ export async function importJobs(log: (line: string) => void = () => {}, { force
     // Jobs the site shows: open, not duplicates, posted within SHOW_DAYS.
     const jobsOpen = await prisma.job.count({ where: shown() });
     await prisma.importRun.update({ where: { id: run.id }, data: { finishedAt: new Date(), boardsOk: ok, boardsFailed: failed, jobsOpen } });
-    clearCaches();
+    outdateCaches();
     return { boardsOk: ok, boardsFailed: failed, changed, closed, duplicates, jobsOpen };
   } catch (error) {
     await prisma.importRun.update({ where: { id: run.id }, data: { finishedAt: new Date(), error: String((error as Error).message ?? error) } });
