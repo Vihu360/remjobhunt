@@ -4,6 +4,7 @@ import { z } from "zod";
 import { AccountError, signedIn, SITE_URL } from "./accounts.ts";
 import { prisma } from "./db.ts";
 import type { Ad } from "./generated/prisma/client.ts";
+import { tellSite } from "./site.ts";
 import { perVisitor } from "./limits.ts";
 import { dodo } from "./payments.ts";
 
@@ -92,6 +93,7 @@ type AdPayment = Pick<DodoPayments.Payment, "payment_id" | "status" | "refund_st
 async function saveAdPayment(p: AdPayment) {
   if (p.refund_status === "full") {
     await prisma.ad.updateMany({ where: { paymentId: p.payment_id }, data: { liveUntil: null } });
+    await tellSite("ads");
     return;
   }
   if (p.status !== "succeeded" || await prisma.ad.count({ where: { paymentId: p.payment_id } })) return;
@@ -106,6 +108,7 @@ async function saveAdPayment(p: AdPayment) {
     where: { id: ad.id, paymentId: null },
     data: { paymentId: p.payment_id, liveUntil: new Date(Date.now() + AD_DAYS * 86_400_000) },
   });
+  await tellSite("ads");
 }
 
 /** For the webhook: reads a payment from Dodo, and leaves it alone unless it's for an ad. */
@@ -176,6 +179,7 @@ adFormRoutes.post("/api/ads/:id/edit", express.json({ limit: "500kb" }), async (
     ? await prisma.ad.updateMany({ where: { id: req.params.id, accountId: account.id, hidden: false, liveUntil: { gt: new Date() } }, data: { ...changes, ...picture } })
     : { count: 0 };
   if (!count) throw new AccountError(404, "This ad isn’t live any more, so it can’t be changed.");
+  await tellSite("ads");
   res.json({ ok: true });
 });
 

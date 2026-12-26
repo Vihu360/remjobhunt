@@ -1,5 +1,6 @@
 import { prisma } from "../db.ts";
 import type { Prisma } from "../generated/prisma/client.ts";
+import { tellSite } from "../site.ts";
 import { outdateCaches, shown, type Salary } from "../jobs.ts";
 import { readBoard, type ImportedJob, type KnownJobs } from "./ats.ts";
 import { BOARDS, type Board } from "./companies.ts";
@@ -257,6 +258,7 @@ export async function importJobs(log: (line: string) => void = () => {}, { force
     const jobsOpen = await prisma.job.count({ where: shown() });
     await prisma.importRun.update({ where: { id: run.id }, data: { finishedAt: new Date(), boardsOk: ok, boardsFailed: failed, jobsOpen } });
     outdateCaches();
+    await tellSite("jobs", "places");
     return { boardsOk: ok, boardsFailed: failed, changed, closed, duplicates, jobsOpen };
   } catch (error) {
     await prisma.importRun.update({ where: { id: run.id }, data: { finishedAt: new Date(), error: String((error as Error).message ?? error) } });

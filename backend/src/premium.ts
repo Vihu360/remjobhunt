@@ -46,8 +46,8 @@ export const premiumGate: RequestHandler = async (req, res, next) => {
   const premium = await isPremium(req);
   const send = res.json.bind(res);
   res.json = (body) => send(premium ? body : withoutPremium(body));
-  // Answers differ from person to person, so nothing in between may keep and share them.
-  res.set("cache-control", "private, no-cache");
+  // Answers differ from person to person, so nothing may keep them, in between or in a browser others use.
+  res.set("cache-control", "private, no-store");
   res.vary("cookie");
   next();
 };
