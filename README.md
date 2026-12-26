@@ -128,7 +128,8 @@ unless the company is already read another way. BambooHR is done; Greenhouse, Le
 
 ### More hiring systems, and investors' job boards
 
-- `backend/src/import/readers.ts` reads Workday, Workable, SmartRecruiters, Personio, Recruitee, Breezy, Rippling, Gem, Teamtailor, Pinpoint, Oracle Recruiting, Keka, Zoho Recruit and HiBob.
+- `backend/src/import/readers.ts` reads Workday, Workable, SmartRecruiters, Personio, Recruitee, Breezy, Rippling, Gem, Teamtailor, Pinpoint, Oracle Recruiting, Keka, Zoho Recruit, HiBob and JazzHR.
+  From JazzHR only remote desk jobs and hybrid ones are taken, at most `JAZZ_MAX` (15) a company.
   Workday, SmartRecruiters, Pinpoint and Oracle need a request a job, so one import asks for at most `NEW_PER_READ` (100) new jobs a company, newest first; the next imports get the rest.
 - `backend/src/import/own-site.ts` reads companies that list their jobs only on their own website, like Organica Water. They're added by hand
   in `companies.ts`, with `w("Name", "acme.com/careers/")`, once you've checked that the page links to a page for each job (`/career/<job>/`) and that those pages carry a date.

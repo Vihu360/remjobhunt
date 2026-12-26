@@ -46,7 +46,7 @@ export type Outcome = "board" | "other-system" | "job-data" | "careers-page" | "
  * repeat like [a-z0-9-]+: on a page with a megabyte of unbroken text that froze the whole server.
  */
 export const OTHER_SYSTEMS: [string, RegExp][] = [
-  ["jazzhr", /[a-z0-9]\.applytojob\.com/i], ["icims", /\.icims\.com/i],
+  ["icims", /\.icims\.com/i],
   ["jobvite", /jobs\.jobvite\.com\/[a-z0-9-]+/i], ["taleo", /\.taleo\.net/i], ["successfactors", /successfactors\.(com|eu)|jobs\.sap\.com/i],
   ["paylocity", /recruiting\.paylocity\.com/i], ["ukg", /recruiting\d*\.ultipro\.com|\.ukg\.net/i], ["adp", /workforcenow\.adp\.com|myjobs\.adp\.com/i],
   ["comeet", /comeet\.(com|co)\/jobs/i], ["homerun", /[a-z0-9]\.homerun\.co/i],

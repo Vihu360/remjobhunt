@@ -201,6 +201,12 @@ Object.assign(SOURCES, {
     token: (url: string) => url.match(/^https?:\/\/([a-z0-9-]+)\.careers\.hibob\.com(?:[/:?#]|$)/i)?.[1].toLowerCase() ?? null,
     check: (token: string) => checkByReading("hibob", token, async () => null),
   },
+  jazzhr: {
+    // Found only through companies' own websites: most of its 7,000 companies post nothing we'd show.
+    queries: [],
+    token: (url: string) => subdomainOf(url, "applytojob.com", SYSTEM_SITES),
+    check: (token: string) => checkByReading("jazzhr", token, async () => null),
+  },
 } satisfies Partial<Record<Ats, Source>>);
 
 /** Paths on boards.greenhouse.io that aren't a company's board. */

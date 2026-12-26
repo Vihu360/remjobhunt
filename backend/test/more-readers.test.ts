@@ -46,7 +46,7 @@ test("takes a company's name from its Oracle careers page, unless it names none"
 test("looks again at a website whose hiring system we can now read", () => {
   const last = { outcome: "other-system", website: "https://acme.com", checkedAt: new Date() };
   assert.equal(dueForLook({ ...last, otherSystem: "teamtailor" }, "https://acme.com"), true);
-  assert.equal(dueForLook({ ...last, otherSystem: "jazzhr" }, "https://acme.com"), false);
+  assert.equal(dueForLook({ ...last, otherSystem: "homerun" }, "https://acme.com"), false);
 });
 
 test("a Teamtailor board can be on the company's own address", () => {

@@ -28,7 +28,7 @@ export async function fetchBoard(board: Board): Promise<ImportedJob[]> {
 export const NOT_A_JOB = /talent (community|pool|network)|open application|general application|spontaneous application|future opportunit|join our talent|expression of interest|do not apply|\btest (job|posting|position|role)\b|\(clone\)|\s-\s?clone$/i;
 
 /** What an earlier import saved of a job, by its id on the board: lets a reader skip asking for it again. */
-export type KnownJobs = Map<string, Pick<ImportedJob, "description" | "salary" | "postedAt" | "hiresIn">>;
+export type KnownJobs = Map<string, Pick<ImportedJob, "description" | "salary" | "postedAt" | "hiresIn"> & { savedType?: string | null }>;
 
 /** Fetches every job on one company's board, remote or not, leaving out posts that only collect CVs. */
 export async function readBoard(board: Board, known?: KnownJobs): Promise<BoardJob[]> {

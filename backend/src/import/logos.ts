@@ -96,6 +96,7 @@ async function boardLogo({ ats, token }: Pick<Board, "ats" | "token">): Promise<
     case "smartrecruiters": return pageLogo(`https://jobs.smartrecruiters.com/${t}`);
     case "teamtailor": return pageLogo(`${teamtailorHost(token)}/`);
     case "pinpoint": return pageLogo(`https://${t}.pinpointhq.com/`);
+    case "jazzhr": return pageLogo(`https://${t}.applytojob.com/apply`, { shareImage: true });
     case "zoho": return pageLogo(`${zohoHost(token)}/jobs/Careers`, { shareImage: true });
     case "oracle": {
       const [host, site] = token.split("/");

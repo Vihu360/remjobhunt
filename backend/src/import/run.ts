@@ -126,18 +126,19 @@ async function boardJobs({ board, listed }: Planned): Promise<ImportedJob[]> {
 }
 
 /** Systems that need a request a job for its details: imports reuse what's saved instead. */
-const ASKS_PER_JOB = new Set<Board["ats"]>(["bamboohr", "workday", "smartrecruiters", "breezy", "personio", "rippling", "pinpoint", "oracle", "website"]);
+const ASKS_PER_JOB = new Set<Board["ats"]>(["bamboohr", "workday", "smartrecruiters", "breezy", "personio", "rippling", "pinpoint", "oracle", "website", "jazzhr"]);
 
 /** A board's open jobs as last saved, by their id on the board. */
 async function knownJobs(board: Board): Promise<KnownJobs> {
   const rows = await prisma.job.findMany({
     where: { closedAt: null, board: { ats: board.ats, token: board.token } },
-    select: { externalId: true, description: true, locationText: true, postedAt: true, salaryMin: true, salaryMax: true, salaryCurrency: true, salaryPeriod: true },
+    select: { externalId: true, description: true, locationText: true, postedAt: true, employmentType: true, salaryMin: true, salaryMax: true, salaryCurrency: true, salaryPeriod: true },
   });
   return new Map(rows.map((r) => [r.externalId, {
     description: r.description ? r.description.split("\n") : [],
     hiresIn: r.locationText,
     postedAt: r.postedAt.toISOString(),
+    savedType: r.employmentType,
     salary: r.salaryCurrency && r.salaryPeriod
       ? { min: Number(r.salaryMin), max: Number(r.salaryMax), currency: r.salaryCurrency, period: r.salaryPeriod }
       : null,

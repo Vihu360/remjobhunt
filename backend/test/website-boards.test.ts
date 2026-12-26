@@ -49,8 +49,8 @@ test("dead ends are not looked at again unless the website changes; others after
 });
 
 test("scans a page with a huge unbroken block of text quickly", () => {
-  const page = `<a href="https://acme.applytojob.com/apply">Jobs</a>`;
-  assert.equal(OTHER_SYSTEMS.find(([, pattern]) => pattern.test(page))?.[0], "jazzhr");
+  const page = `<a href="https://acme.homerun.co/apply">Jobs</a>`;
+  assert.equal(OTHER_SYSTEMS.find(([, pattern]) => pattern.test(page))?.[0], "homerun");
   const huge = "a1b2c3d4".repeat(250_000);
   const started = performance.now();
   assert.equal(OTHER_SYSTEMS.some(([, pattern]) => pattern.test(huge)), false);

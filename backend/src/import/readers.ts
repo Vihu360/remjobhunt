@@ -7,7 +7,7 @@ import { parsePay } from "./wellfound.ts";
 
 /**
  * Readers for Workday, Workable, SmartRecruiters, Personio, Recruitee, Breezy, Rippling, Gem,
- * Teamtailor, Pinpoint, Oracle, Keka, Zoho Recruit and HiBob. Each reads a
+ * Teamtailor, Pinpoint, Oracle, Keka, Zoho Recruit, HiBob and JazzHR. Each reads a
  * company's public careers data, keeps the date the board gives (a job without one is dropped),
  * and links to the job's page on the company's board. Boards that list newest first are read
  * only back to READ_DAYS; a job's details are asked for only when no earlier import saved them.
@@ -783,10 +783,92 @@ async function readHibob(token: string, base: Base): Promise<BoardJob[]> {
   return hibobJobs(data.jobAdDetails, token, base);
 }
 
+// JazzHR ---------------------------------------------------------------------------------------
+
+const jazzHost = (token: string) => `https://${encodeURIComponent(token)}.applytojob.com`;
+/** JazzHR jobs one company can have on the site at a time: some post the same few roles dozens of times over. */
+export const JAZZ_MAX = 15;
+/** Work done away from a desk: on JazzHR mostly drivers, home care and shops, whatever their listing says of remote. */
+const JAZZ_NOT = new Set(["trades", "logistics", "healthcare", "hospitality", "manufacturing", "realestate"]);
+/** Paid only by what they sell, or not a job with the company at all. */
+const JAZZ_UNPAID = /\b1099\b|commission[- ]only|100% commission|owner[- ]operator|independent (contractor|agent)|be your own boss|(life|health) insurance (agent|sales)/i;
+const JAZZ_TYPES: Record<string, string> = { FULL_TIME: "Full-time", PART_TIME: "Part-time", CONTRACTOR: "Contract", TEMPORARY: "Temporary", INTERN: "Internship" };
+
+type JazzPost = { id: string; url: string; title: string; where: string; department: string };
+/** The jobs on a JazzHR careers page. Exported for tests. */
+export function jazzList(html: string, token: string): JazzPost[] {
+  const words = (text: string | undefined) => decodeEntities((text ?? "").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+  return html.split(/<h3 class=['"]list-group-item-heading['"]>/).slice(1).flatMap((row) => {
+    const link = row.match(/<a href="https?:\/\/[a-z0-9.-]+\/apply\/([A-Za-z0-9]+)(\/[^"?#]*)?[^"]*">([\s\S]*?)<\/a>/);
+    if (!link) return [];
+    return [{
+      id: link[1], url: `${jazzHost(token)}/apply/${link[1]}${link[2] ?? ""}`, title: words(link[3]),
+      where: words(row.match(/fa-map-marker['"]><\/i>([^<]*)/)?.[1]), department: words(row.match(/fa-sitemap['"]><\/i>([^<]*)/)?.[1]),
+    }];
+  });
+}
+
+/** Remote desk jobs, and hybrid ones: the only JazzHR jobs we take, as most of the rest are local shift work. Null for the others. Exported for tests. */
+export function jazzWorkplace({ title, where, department }: Pick<JazzPost, "title" | "where" | "department">): "remote" | "hybrid" | null {
+  const { workplace } = workplaceOf(null, `${where} ${title}`);
+  if (workplace === "onsite" || JAZZ_UNPAID.test(title) || JAZZ_NOT.has(guessCategory(title, department))) return null;
+  // A hybrid job we can't place is more often a clinic's or a workshop's than an office's.
+  return workplace === "hybrid" && guessCategory(title, department) === "other" ? null : workplace;
+}
+
+/** Jobs whose page gives no date. They can't be shown, so they aren't asked for again until the server restarts. */
+const jazzUndated = new Set<string>();
+
+async function readJazz(token: string, base: Base, known?: KnownJobs): Promise<BoardJob[]> {
+  const response = await fetch(`${jazzHost(token)}/apply`, { headers: { "user-agent": USER_AGENT }, signal: AbortSignal.timeout(30_000) });
+  if (!response.ok) throw new Error(`${response.status} ${response.statusText} from ${jazzHost(token)}/apply`);
+  // A company that left JazzHR sends its page to jazzhr.com.
+  if (!new URL(response.url).hostname.endsWith(".applytojob.com")) throw new Error(`200 Not a job board: ${jazzHost(token)}`);
+  const wanted = jazzList(await response.text(), token).flatMap((post) => {
+    const workplace = jazzWorkplace(post);
+    return workplace && post.title ? [{ ...post, workplace }] : [];
+  });
+  const jobs: BoardJob[] = [];
+  let room = JAZZ_MAX;
+  // Saved ones first, so a company at its limit keeps the same jobs instead of swapping them at every read.
+  for (const post of [...wanted.filter((p) => known?.has(p.id)), ...wanted.filter((p) => !known?.has(p.id))]) {
+    const saved = known?.get(post.id);
+    const key = `${token}/${post.id}`;
+    if (!saved && (room <= 0 || jazzUndated.has(key))) continue;
+    let ld: Record<string, any> | null = null;
+    if (!saved || textMissing(saved, saved.postedAt)) {
+      await sleep(300);
+      ld = jobPostingLd(await getText(post.url));
+    }
+    // The first date we saw stays, so a job posted again every week doesn't look new.
+    const postedAt = saved?.postedAt ?? postedDate(ld?.datePosted);
+    if (!postedAt) {
+      jazzUndated.add(key);
+      continue;
+    }
+    if (!pastShowing(postedAt)) room--;
+    const lives = [ld?.applicantLocationRequirements].flat().map((area) => country(area?.name)).filter(Boolean);
+    const city = /^remote$/i.test(post.where) ? "" : post.where;
+    const pay = ld?.baseSalary?.value;
+    jobs.push({
+      ...base, company: ld?.hiringOrganization?.name || base.company, id: `jazzhr-${encodeURIComponent(token)}-${post.id}`, title: post.title,
+      remote: post.workplace === "remote", workplace: post.workplace, category: guessCategory(post.title, post.department),
+      type: ld ? JAZZ_TYPES[[ld.employmentType].flat()[0]] ?? null : saved?.savedType ?? null,
+      hiresIn: saved?.hiresIn ?? clip(post.workplace === "remote" ? place("Remote", ...(city ? [city.replace(/^remote[ ,-]*/i, "")] : lives)) : city || "Hybrid"),
+      applyUrl: post.url,
+      salary: saved?.salary ?? salary(pay?.minValue, pay?.maxValue, ld?.baseSalary?.currency, ({ YEAR: "year", MONTH: "month", HOUR: "hour" } as const)[pay?.unitText as "YEAR"]),
+      postedAt, teamZone: null, coreHours: null,
+      description: ld ? htmlToLines(String(ld.description ?? "")) : saved?.description ?? [],
+    });
+  }
+  return jobs;
+}
+
 export const MORE_READERS: Partial<Record<Ats, (token: string, base: Base, known?: KnownJobs, only?: "IN") => Promise<BoardJob[]>>> = {
   keka: readKeka,
   zoho: readZoho,
   hibob: readHibob,
+  jazzhr: readJazz,
   rippling: readRippling,
   gem: readGem,
   workday: readWorkday,

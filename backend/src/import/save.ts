@@ -251,7 +251,7 @@ export async function closeDroppedBoards(keep: Board[]) {
  */
 export const HIRING_SYSTEM_LINK = "^https?://([^/?#]+[.])?(greenhouse[.]io|ashbyhq[.]com|lever[.]co|bamboohr[.]com|myworkdayjobs[.]com|myworkdaysite[.]com"
   + "|workable[.]com|smartrecruiters[.]com|personio[.](de|com)|recruitee[.]com|breezy[.]hr|rippling[.]com|gem[.]com|teamtailor[.]com|pinpointhq[.]com"
-  + "|oraclecloud[.]com|keka[.]com|zohorecruit[.][a-z.]+|hibob[.]com|ycombinator[.]com)([:/?#]|$)";
+  + "|oraclecloud[.]com|keka[.]com|zohorecruit[.][a-z.]+|hibob[.]com|applytojob[.]com|ycombinator[.]com)([:/?#]|$)";
 
 /**
  * Hides open jobs that are the same role: same company, title (ignoring case and punctuation),
