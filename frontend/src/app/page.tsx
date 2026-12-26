@@ -1,16 +1,15 @@
 import Image from "next/image";
-import { ArrowRight, Globe2, Mail, Phone, UsersRound } from "lucide-react";
+import { ArrowRight, Banknote, Check, Globe2, Hourglass, Mail, Phone, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CityWindows } from "@/components/city-windows";
 import { Mascot } from "@/components/mascot";
-import { LatestJobs } from "@/components/jobs-section";
+import { JobsInNumbers, KnownCompanies, LatestPay } from "@/components/home-sections";
+import { HomeWindow, HomeWindowSkeleton } from "@/components/home-window";
 import { SearchForm, UrlSearchForm } from "@/components/search-form";
 import { SignupForm } from "@/components/signup-form";
-import { JobCardsSkeleton } from "@/components/skeleton";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
 import { JsonLd } from "@/components/json-ld";
-import { NO_FILTERS, type JobFilters } from "@/lib/jobs";
 import { faqLd, organizationLd, websiteLd } from "@/lib/structured-data";
 import styles from "./page.module.css";
 
@@ -28,7 +27,7 @@ const PROMISES = [
   { question: "How is it different from other job boards?", answer: "Companies don’t pay to be listed here. We collect jobs from their careers pages, hide repeats of the same role, and remove jobs once they close or are 15 days old." },
 ];
 
-const LATEST: JobFilters = { ...NO_FILTERS, workplace: ["remote"] };
+const TICKS = ["No account needed to search", "Nothing older than 15 days", "Companies don’t pay to be listed"];
 
 /** The same for everyone. An old address with a search or filter on it goes to /jobs: redirects in next.config.ts. */
 export default function Home() {
@@ -40,51 +39,65 @@ export default function Home() {
       <JsonLd data={faqLd(PROMISES)} />
       <main>
         <section className={styles.hero}>
-          <Image src="/images/alpine-lake.webp" alt="" fill preload sizes="100vw" className={styles.cover} />
           <div className={styles.heroInner}>
-            <h1>Find your next<br /><em>remote role.</em></h1>
+            <h1>Find your next <em>remote role.</em></h1>
             <p className={styles.intro}>Open roles from company careers pages, with published pay and hiring contacts where available.</p>
             <Suspense fallback={<SearchForm />}><UrlSearchForm /></Suspense>
             <p className={styles.popular}>
               Popular searches {POPULAR.map((word) => <Link key={word} href={`/jobs?q=${encodeURIComponent(word)}`}>{word}</Link>)}
             </p>
+            <ul className={styles.ticks}>{TICKS.map((tick) => <li key={tick}><Check size={15} strokeWidth={3} aria-hidden />{tick}</li>)}</ul>
+          </div>
+          <div id="jobs" className={styles.stage}>
+            <Image src="/images/alpine-lake.webp" alt="" fill preload sizes="(max-width: 1320px) 100vw, 1320px" className={styles.cover} />
+            <div className={styles.remis}><Mascot mood="wave" /><Mascot mood="search" /><Mascot mood="cheer" /></div>
+            <Suspense fallback={<HomeWindowSkeleton />}><HomeWindow /></Suspense>
+          </div>
+        </section>
+
+        <Suspense><KnownCompanies /></Suspense>
+        <Suspense><JobsInNumbers /></Suspense>
+
+        <section aria-labelledby="before" className={styles.before}>
+          <h2 id="before">Know more before you apply.</h2>
+          <div className={styles.tiles}>
+            <div className={styles.tile}>
+              <div className={styles.days} aria-hidden="true">{Array.from({ length: 15 }, (_, i) => <i key={i} />)}</div>
+              <h3><Hourglass size={20} aria-hidden />Gone after 15 days</h3>
+              <p>Old listings waste your evening. We remove a job when the company closes it, or once it’s 15 days old.</p>
+            </div>
+            <div className={styles.tile}>
+              <Suspense fallback={<div className={styles.pays} />}><LatestPay /></Suspense>
+              <h3><Banknote size={20} aria-hidden />Pay on the card</h3>
+              <p>When a company publishes a range, you see it before you click. Sort by highest pay, or <Link href="/remote-salaries">compare pay by role</Link>.</p>
+            </div>
+            <div className={styles.people}>
+              <div>
+                <h3 id="hiring-team">Reach the people behind the role.</h3>
+                <p>Have a question before you apply? Look for “Founders and hiring contacts” on the job page. Each contact comes with the context the hiring team shared.</p>
+              </div>
+              <dl>
+                <div>
+                  <dt><UsersRound size={20} aria-hidden />Founders</dt>
+                  <dd>Read a founder’s profile or go straight to their hiring post, where we’ve found one. Founder details come with premium.</dd>
+                </div>
+                <div>
+                  <dt><Mail size={20} aria-hidden />HR and recruiting emails</dt>
+                  <dd>When an employer publishes a hiring inbox, you can email the team from the listing. Xsolla lists <a href="mailto:careers@xsolla.com">careers@xsolla.com</a> for questions about its hiring practices.</dd>
+                  <dd><Link href="/jobs?q=xsolla">Explore Xsolla roles <ArrowRight size={15} aria-hidden /></Link></dd>
+                </div>
+                <div>
+                  <dt><Phone size={20} aria-hidden />Recruiting phone numbers</dt>
+                  <dd>If a posting invites candidates to call its hiring team, tap the published number on the job page. The employer’s instructions appear alongside it.</dd>
+                </div>
+              </dl>
+            </div>
           </div>
         </section>
 
         <section id="world-clocks" aria-label="World clocks" className={styles.windows}>
           <span><Globe2 size={16} aria-hidden /> World clocks</span>
           <CityWindows />
-        </section>
-        <section id="jobs" className={styles.jobs}>
-          <div className={styles.previewHeading}>
-            <h2>Latest remote jobs</h2>
-            <Link className="button" href="/jobs?workplace=remote">Show all remote jobs <ArrowRight size={18} aria-hidden /></Link>
-          </div>
-          <Suspense fallback={<JobCardsSkeleton count={6} preview />}>
-            <LatestJobs filters={LATEST} />
-          </Suspense>
-        </section>
-
-        <section aria-labelledby="hiring-team" className={styles.contacts}>
-          <div className={styles.contactIntro}>
-            <h2 id="hiring-team">Reach the people behind the role.</h2>
-            <p>Have a question before you apply? Look for “Founders and hiring contacts” on the job page. Each contact comes with the context the hiring team shared.</p>
-          </div>
-          <dl>
-            <div>
-              <dt><UsersRound size={20} aria-hidden />Founders</dt>
-              <dd>Read a founder’s profile or go straight to their hiring post, where we’ve found one. Founder details come with premium.</dd>
-            </div>
-            <div>
-              <dt><Mail size={20} aria-hidden />HR and recruiting emails</dt>
-              <dd>When an employer publishes a hiring inbox, you can email the team from the listing. Xsolla lists <a href="mailto:careers@xsolla.com">careers@xsolla.com</a> for questions about its hiring practices.</dd>
-              <dd><Link href="/jobs?q=xsolla">Explore Xsolla roles <ArrowRight size={15} aria-hidden /></Link></dd>
-            </div>
-            <div>
-              <dt><Phone size={20} aria-hidden />Recruiting phone numbers</dt>
-              <dd>If a posting invites candidates to call its hiring team, tap the published number on the job page. The employer’s instructions appear alongside it.</dd>
-            </div>
-          </dl>
         </section>
 
         <section className={styles.promises}>

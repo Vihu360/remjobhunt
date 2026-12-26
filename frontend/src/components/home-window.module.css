@@ -1,0 +1,62 @@
+.window {
+  display: grid; grid-template-columns: 256px minmax(0, 1fr) 264px;
+  min-height: 512px; overflow: hidden; background: #fff; color: var(--ink);
+  border-radius: 18px; box-shadow: 0 24px 60px rgb(12 31 25 / .34), 0 2px 6px rgb(12 31 25 / .18);
+}
+.window[data-empty] { grid-template-columns: minmax(0, 1fr); place-content: center; justify-items: center; gap: 16px; padding: 24px; }
+.window[data-loading] { background: linear-gradient(90deg, #f2f5ec 256px, #fff 256px); }
+
+.types { padding: 22px 12px; background: #f2f5ec; border-right: 1px solid var(--line); }
+.types > p { padding: 0 10px 8px; font-size: 13px; font-weight: 650; color: var(--ink-soft); }
+.types a { display: flex; align-items: center; gap: 9px; min-height: 42px; padding: 0 10px; border-radius: 8px; font-size: 14px; font-weight: 550; text-decoration: none; }
+.types a:hover { background: #dfe8d0; }
+.types svg { flex: none; color: #4c6b4e; }
+.types span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.types small, .when { font-variant-numeric: tabular-nums; }
+.types small { font-size: 12px; color: var(--ink-soft); }
+
+.list { padding: 22px 14px 12px; }
+.heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 12px 10px; }
+.heading h2 { font: 400 29px/1.1 Georgia, "Times New Roman", serif; letter-spacing: -.04em; }
+.heading a { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 600; white-space: nowrap; text-underline-offset: 4px; }
+.list li { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 13px; min-height: 68px; padding: 8px 12px; border-radius: 11px; }
+.list li:hover, .list li[data-featured="true"] { background: #f2f5ec; }
+.list h3 { font: 650 15.5px/1.35 var(--font-body), system-ui, sans-serif; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list h3 a { text-decoration: none; }
+/* The whole line opens the job. */
+.list h3 a::after { content: ""; position: absolute; inset: 0; border-radius: 11px; }
+.list h3 a:focus-visible { outline: none; }
+.list h3 a:focus-visible::after { outline: 3px solid var(--ink); outline-offset: -3px; }
+.list li p { font-size: 13.5px; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.when { display: grid; justify-items: end; text-align: right; }
+.when strong { font-weight: 600; color: #2f6b34; }
+
+.logo { display: grid; place-items: center; width: 44px; height: 44px; overflow: hidden; border-radius: 10px; background: var(--wall); font: 700 18px/1 Georgia, serif; }
+.logo[data-logo="true"] { background: #fff; border: 1px solid var(--line); }
+.logo img { width: 100%; height: 100%; object-fit: contain; padding: 4px; }
+
+.detail { display: flex; flex-direction: column; padding: 26px 22px; border-left: 1px solid var(--line); font-size: 14px; }
+.detail .logo { width: 54px; height: 54px; }
+.title { margin-top: 16px; font: 400 24px/1.15 Georgia, "Times New Roman", serif; letter-spacing: -.03em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.title + p { margin-top: 6px; color: var(--ink-soft); }
+.detail ul { display: grid; gap: 11px; margin: 20px 0 24px; }
+.detail li { display: grid; grid-template-columns: 16px 1fr; gap: 9px; align-items: start; }
+.detail li svg { margin-top: 3px; color: #4c6b4e; }
+.detail :global(.button) { margin-top: auto; }
+
+@media (max-width: 1080px) { .window { grid-template-columns: 256px minmax(0, 1fr); } .detail { display: none; } }
+@media (max-width: 760px) {
+  .window { grid-template-columns: minmax(0, 1fr); min-height: 560px; border-radius: 14px; }
+  .window[data-loading] { background: #fff; }
+  .types { padding: 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .types > p { display: none; }
+  .types ul { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .types li { flex: none; }
+  .types a { background: #fff; border: 1px solid var(--line); border-radius: 30px; min-height: 44px; padding: 0 14px; }
+  .list { padding: 18px 6px 8px; }
+  .heading h2 { font-size: 25px; }
+  .list li { grid-template-columns: 40px minmax(0, 1fr); padding: 10px; }
+  .list .logo { width: 40px; height: 40px; align-self: start; }
+  .list h3 { white-space: normal; }
+  .when { grid-column: 2; display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: -8px; }
+}

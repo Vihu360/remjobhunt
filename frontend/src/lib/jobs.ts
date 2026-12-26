@@ -322,6 +322,8 @@ export function formatPay({ min, max, currency, period }: Salary) {
     style: "currency", currency, maximumFractionDigits: period === "hour" ? 2 : 0,
     ...(period !== "hour" && { notation: "compact" }),
   });
-  const range = min === max ? format.format(min) : `${format.format(min)} to ${format.format(max)}`;
+  // Two amounts can round to the same words: "$2K", not "$2K to $2K".
+  const [low, high] = [format.format(min), format.format(max)];
+  const range = low === high ? low : `${low} to ${high}`;
   return `${range} ${PER[period]}`;
 }

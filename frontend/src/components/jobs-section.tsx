@@ -1,8 +1,8 @@
 import type { AdSpace } from "@/lib/ads";
-import { getAds, getCountries, getLatest } from "@/lib/cached";
+import { getAds, getCountries } from "@/lib/cached";
 import { filtersToHref, jobsApiPath, parseFilters, toList, type Country, type JobFilters, type JobListing, type JobResults } from "@/lib/jobs";
 import { readPublicOr } from "@/lib/public-api";
-import { JobBoard, JobList } from "./job-board";
+import { JobBoard } from "./job-board";
 import styles from "./job-board.module.css";
 
 interface Around { countries: Promise<Country[]>; ads: Promise<AdSpace | null> }
@@ -25,12 +25,6 @@ export async function JobsSection({ searchParams, around }: { searchParams: Prom
 export async function FixedJobs({ filters, around }: { filters: JobFilters; around: Around }) {
   const results = await readPublicOr<JobResults>(jobsApiPath(filters));
   return <Jobs results={results && toList(results)} filters={filters} around={around} />;
-}
-
-/** The latest remote jobs, for the home page. */
-export async function LatestJobs({ filters }: { filters: JobFilters }) {
-  const results = await getLatest(jobsApiPath(filters, undefined, 6));
-  return results?.updatedAt ? <JobList results={results} filters={filters} preview /> : <NoJobs results={results} filters={filters} />;
 }
 
 async function Jobs({ results, filters, around }: { results: JobListing | null; filters: JobFilters; around: Around }) {

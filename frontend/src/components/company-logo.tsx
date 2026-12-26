@@ -10,7 +10,9 @@ export function CompanyLogo({ name, src, className }: { name: string; src: strin
       {src && !failed
         // The API already sends logos small, so a plain img: no image optimiser in between.
         // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+        ? <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)}
+            // One that failed before the page became interactive never tells onError.
+            ref={(img) => { if (img?.complete && img.currentSrc && !img.naturalWidth) setFailed(true); }} />
         : name.slice(0, 1)}
     </span>
   );
