@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { cache, Suspense } from "react";
 import { BackToJobs } from "@/components/back-to-jobs";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
@@ -16,12 +16,23 @@ import styles from "./page.module.css";
 const getJob = cache((id: string) => readPublic<JobDetail>(`/api/jobs/${encodeURIComponent(id)}`));
 
 /**
- * A job that's gone ends here, before anything is sent, so a crawler gets a real 404 (htmlLimitedBots in
+ * The job at an address. One that's gone ends here. An old address, from before addresses were made of the title and
+ * company or before the title changed, goes to the one it has now: the API finds the job by either.
+ */
+async function findJob(param: string) {
+  const given = jobIdFrom(param);
+  const job = await getJob(given);
+  if (!job) notFound();
+  if (job.id !== given && /^[a-z0-9-]+$/.test(job.id)) permanentRedirect(jobHref(job.id));
+  return job;
+}
+
+/**
+ * Finds the job before anything is sent, so a crawler gets a real 404 or a real redirect (htmlLimitedBots in
  * next.config.ts). When the API can't be reached it fails instead: "try later", never "this job is gone".
  */
 export async function generateMetadata({ params }: PageProps<"/jobs/[id]">): Promise<Metadata> {
-  const job = await getJob(jobIdFrom((await params).id));
-  if (!job) notFound();
+  const job = await findJob((await params).id);
   const title = `${job.title} at ${job.company} · ${SITE_NAME}`;
   const description = `${WORKPLACES[job.workplace]} ${categoryLabel(job.category).toLowerCase()} job at ${job.company}. Hires in ${job.hiresIn}.${job.salary ? ` Pays ${formatPay(job.salary)}.` : ""}`;
   return {
@@ -54,8 +65,7 @@ const posted = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric"
 
 async function Job({ params, ads }: { params: PageProps<"/jobs/[id]">["params"]; ads: Promise<AdSpace | null> }) {
   const { id } = await params;
-  const job = await getJob(jobIdFrom(id));
-  if (!job) notFound();
+  const job = await findJob(id);
   return <JobDetails view={viewOf(job)} ads={await ads} />;
 }
 

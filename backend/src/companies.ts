@@ -1,3 +1,4 @@
+import { logoPath } from "./company-logo.ts";
 import { prisma } from "./db.ts";
 import { Prisma } from "./generated/prisma/client.ts";
 import { CATEGORIES, SHOWN_SQL, type CategoryId, type Workplace } from "./jobs.ts";
@@ -56,7 +57,7 @@ const ORDER: Record<CompanySort, Prisma.Sql> = {
 };
 
 /** Each page of the directory: it reads every job shown, and changes little between imports. */
-const pages = remember<Awaited<ReturnType<typeof readCompanies>>>({ name: "companies", fresh: 5 * 60_000, keep: 3 * 3_600_000, max: 150 });
+const pages = remember<Awaited<ReturnType<typeof readCompanies>>>({ name: "company-lists", fresh: 5 * 60_000, keep: 3 * 3_600_000, max: 150 });
 
 /** One page of companies, hiring now or not, with how many there are in all and per type of work they're hiring for. */
 export const listCompanies = (query: CompanyQuery) => pages.get(JSON.stringify(query), () => readCompanies(query));
@@ -111,7 +112,7 @@ async function readCompanies(query: CompanyQuery) {
     companies: rows.map((r): ListedCompany => ({
       slug: r.slug,
       name: r.name,
-      logo: r.logo,
+      logo: logoPath(r.slug, r.logo),
       description: r.description,
       jobs: r.jobs,
       categories: r.categories,
@@ -133,7 +134,7 @@ async function countCompanies(named: Prisma.Sql) {
 export async function getCompany(slug: string) {
   const company = await prisma.company.findUnique({
     where: { slug },
-    select: { id: true, slug: true, name: true, logoUrl: true, description: true, websiteUrl: true, careersUrl: true, boards: { where: { active: true }, select: { ats: true }, distinct: ["ats"] } },
+    select: { id: true, slug: true, name: true, logoUrl: true, description: true, websiteUrl: true, careersUrl: true },
   });
   if (!company) return null;
 
@@ -158,12 +159,10 @@ export async function getCompany(slug: string) {
   return {
     slug: company.slug,
     name: company.name,
-    logo: company.logoUrl,
+    logo: logoPath(company.slug, company.logoUrl),
     description: company.description ? company.description.split("\n") : [],
     website: company.websiteUrl,
     careersUrl: company.careersUrl,
-    /** The hiring systems its jobs are read from. */
-    sources: company.boards.map((b) => b.ats),
     jobs: stats?.jobs ?? 0,
     anywhere: stats?.anywhere ?? 0,
     /** Jobs that publish pay, and the yearly range of those paid in US dollars. */

@@ -1,4 +1,6 @@
+import { logoPath } from "./company-logo.ts";
 import { prisma } from "./db.ts";
+import { findJobs, jobAddress } from "./job-address.ts";
 import { gate } from "./limits.ts";
 import { remember } from "./remember.ts";
 import { Prisma } from "./generated/prisma/client.ts";
@@ -42,7 +44,7 @@ export interface Job {
   id: string;
   title: string;
   company: string;
-  /** The hiring system the job came from. */
+  /** The hiring system the job came from. Never sent out. */
   source:
     | "greenhouse" | "ashby" | "lever" | "bamboohr" | "workday" | "workable" | "smartrecruiters" | "personio" | "recruitee" | "breezy" | "rippling" | "gem" | "teamtailor" | "pinpoint" | "oracle" | "keka" | "zoho" | "website"
     | "wellfound" | "weworkremotely" | "ycombinator" | "remoteok" | "nextleap" | "remjobs" | "himalayas";
@@ -62,13 +64,13 @@ export interface Job {
 /** Remote, hybrid (some days at an office) or on-site. */
 export type Workplace = "remote" | "hybrid" | "onsite";
 
-/** A job as the API lists it: plus what we read from its location. */
-export interface ListedJob extends Job {
+/** A job as the API lists it: plus what we read from its location. Its id is its public one: see job-address.ts. */
+export interface ListedJob extends Omit<Job, "source"> {
   workplace: Workplace;
   internship: boolean;
   /** Fewest years of experience asked for; 0 when none are needed, null when the job doesn't say. */
   experienceYears: number | null;
-  /** The company's logo, if we found one. */
+  /** Where the site finds the company's logo, if we found one. */
   companyLogo: string | null;
   /** The company's page: /companies/<slug>. */
   companySlug: string;
@@ -124,7 +126,7 @@ export interface JobQuery {
 }
 
 const LIST_COLUMNS = Prisma.sql`
-  j.id AS row_id, j.public_id, j.title, j.company_name, b.ats::text AS ats, j.category::text AS category,
+  j.id AS row_id, j.title, j.company_name, j.category::text AS category,
   c.logo_url AS company_logo, c.slug AS company_slug, j.employment_type, coalesce(j.company_apply_url, j.apply_url) AS apply_url, j.workplace::text AS workplace, j.internship, j.experience_years, j.location_text, j.anywhere, j.countries, j.regions,
   j.salary_min::float8 AS salary_min, j.salary_max::float8 AS salary_max, j.salary_currency,
   j.salary_period::text AS salary_period, j.team_zone, j.core_start::float8 AS core_start,
@@ -132,10 +134,8 @@ const LIST_COLUMNS = Prisma.sql`
 
 interface JobRow {
   row_id: bigint;
-  public_id: string;
   title: string;
   company_name: string;
-  ats: Job["source"];
   category: CategoryId;
   employment_type: string | null;
   apply_url: string;
@@ -160,10 +160,9 @@ interface JobRow {
 
 function toJob(row: JobRow): ListedJob {
   return {
-    id: row.public_id,
+    id: jobAddress({ id: row.row_id, title: row.title, companyName: row.company_name }),
     title: row.title,
     company: row.company_name,
-    source: row.ats,
     category: row.category,
     type: row.employment_type,
     salary: row.salary_currency
@@ -177,7 +176,7 @@ function toJob(row: JobRow): ListedJob {
     workplace: row.workplace,
     internship: row.internship,
     experienceYears: row.experience_years,
-    companyLogo: row.company_logo,
+    companyLogo: logoPath(row.company_slug, row.company_logo),
     companySlug: row.company_slug,
     anywhere: row.anywhere,
     cities: citiesOf(row.location_text),
@@ -371,7 +370,7 @@ const and = (parts: Prisma.Sql[]) => Prisma.join(parts, " AND ");
  * Each search's results, renewed after a minute, so paging and repeating a search don't run it again.
  */
 const KEPT = { fresh: 60_000, keep: 30 * 60_000, max: 500 };
-const searchCache = remember<Awaited<ReturnType<typeof runSearch>>>({ name: "jobs", ...KEPT });
+const searchCache = remember<Awaited<ReturnType<typeof runSearch>>>({ name: "job-lists", ...KEPT });
 /** Jobs of one type of work; null is all of them. */
 type CategoryCount = { category: CategoryId | null; n: number };
 const countCache = remember<CategoryCount[]>({ name: "counts", ...KEPT });
@@ -412,7 +411,7 @@ async function runSearch(query: JobQuery) {
 
   const rows = await run<JobRow & { sort_value: number | Date; name_match: number }>(Prisma.sql`${tables}
     SELECT ${LIST_COLUMNS}, ${sortValue} AS sort_value, ${nameMatch} AS name_match
-    FROM ${jobs} JOIN boards b ON b.id = j.board_id LEFT JOIN companies c ON c.id = j.company_id
+    FROM ${jobs} LEFT JOIN companies c ON c.id = j.company_id
     WHERE ${and(where)}
     ORDER BY ${words ? Prisma.sql`${nameMatch} DESC,` : Prisma.empty} ${sortValue} DESC, j.id DESC
     LIMIT ${query.limit + 1}
@@ -440,13 +439,19 @@ async function runSearch(query: JobQuery) {
   };
 }
 
-/** Jobs by id, for a list of saved ones. Closed and old jobs are included, with `open` false: they have no page any more. */
+/** Jobs by id, for a list of saved ones, each with the id it was asked for by. Closed and old jobs are included, with `open` false: they have no page any more. */
 export async function jobsById(publicIds: string[]) {
+  const found = await findJobs(publicIds);
+  if (!found.size) return [];
   const rows = await prisma.$queryRaw<(JobRow & { open: boolean })[]>`
     SELECT ${LIST_COLUMNS}, (${SHOWN_SQL}) AS open
-    FROM jobs j JOIN boards b ON b.id = j.board_id LEFT JOIN companies c ON c.id = j.company_id
-    WHERE j.public_id = ANY (${publicIds}::text[])`;
-  return rows.map((row) => ({ ...toJob(row), open: row.open }));
+    FROM jobs j LEFT JOIN companies c ON c.id = j.company_id
+    WHERE j.id = ANY (${[...found.values()].map((job) => job.id)}::bigint[])`;
+  const byRow = new Map(rows.map((row) => [row.row_id, row]));
+  return [...found].flatMap(([id, job]) => {
+    const row = byRow.get(job.id);
+    return row ? [{ ...toJob(row), id, open: row.open }] : [];
+  });
 }
 
 /** When jobs were last imported, and how many companies we follow, hiring now or not. Cached briefly: it changes only on import. */
@@ -473,7 +478,7 @@ async function similarJobs(row: JobRow & { company_id: bigint }) {
   const words = [...new Set((row.title.toLowerCase().normalize("NFKD").match(/[a-z0-9]+/g) ?? []).filter((w) => w.length > 1 && !LEVEL_WORDS.has(w)))].slice(0, 8);
   const query = words.length ? words.map((w) => `${w}:*`).join(" | ") : null;
   const rows = await prisma.$queryRaw<JobRow[]>`
-    SELECT ${LIST_COLUMNS} FROM jobs j JOIN boards b ON b.id = j.board_id LEFT JOIN companies c ON c.id = j.company_id
+    SELECT ${LIST_COLUMNS} FROM jobs j LEFT JOIN companies c ON c.id = j.company_id
     WHERE ${SHOWN_SQL} AND j.company_id <> ${row.company_id} AND j.category = ${row.category}::"Category"
       ${query ? Prisma.sql`AND to_tsvector('simple', j.title) @@ to_tsquery('simple', ${query})` : Prisma.empty}
     ORDER BY ${query ? Prisma.sql`ts_rank(to_tsvector('simple', j.title), to_tsquery('simple', ${query})) DESC,` : Prisma.empty}
@@ -514,20 +519,22 @@ export function opening(description: string): string[] {
 
 /** One job with its description, plus what the job page links to next. Jobs not shown on the site aren't returned. */
 export async function getJob(publicId: string) {
+  const id = (await findJobs([publicId])).get(publicId)?.id;
+  if (id === undefined) return null;
   const rows = await prisma.$queryRaw<(JobRow & { description: string; company_id: bigint })[]>`
-    SELECT ${LIST_COLUMNS}, j.description, j.company_id FROM jobs j JOIN boards b ON b.id = j.board_id
+    SELECT ${LIST_COLUMNS}, j.description, j.company_id FROM jobs j
       LEFT JOIN companies c ON c.id = j.company_id
-    WHERE j.public_id = ${publicId} AND ${SHOWN_SQL}`;
+    WHERE j.id = ${id} AND ${SHOWN_SQL}`;
   const row = rows[0];
   if (!row) return null;
 
   const open = shown();
   const [roles, companyJobs, categoryJobs, similar, founders, contacts] = await Promise.all([
     prisma.job.findMany({
-      where: { ...open, companyId: row.company_id, publicId: { not: publicId } },
+      where: { ...open, companyId: row.company_id, id: { not: id } },
       orderBy: { postedAt: "desc" },
       take: 4,
-      select: { publicId: true, title: true, locationText: true },
+      select: { id: true, title: true, companyName: true, locationText: true },
     }),
     prisma.job.count({ where: { ...open, companyId: row.company_id } }),
     prisma.job.count({ where: { ...open, category: row.category } }),
@@ -547,7 +554,7 @@ export async function getJob(publicId: string) {
     hiringContacts: contacts.map((c) => ({ kind: c.kind, value: c.value, context: c.context })),
     related: {
       companyJobs,
-      companyRoles: roles.map((r) => ({ id: r.publicId, title: r.title, hiresIn: r.locationText })),
+      companyRoles: roles.map((r) => ({ id: jobAddress(r), title: r.title, hiresIn: r.locationText })),
       categoryJobs,
       similar,
     },
@@ -616,8 +623,8 @@ export async function sitemapSummary() {
 /** One sitemap file's jobs, from 0, in a stable order so each job stays in the same file between reads. */
 export async function sitemapJobs(file: number) {
   const rows = await prisma.job.findMany({
-    where: shown(), select: { publicId: true, postedAt: true }, orderBy: { id: "asc" },
+    where: shown(), select: { id: true, title: true, companyName: true, postedAt: true }, orderBy: { id: "asc" },
     skip: file * SITEMAP_SIZE, take: SITEMAP_SIZE,
   });
-  return rows.map((r) => ({ id: r.publicId, lastModified: r.postedAt.toISOString() }));
+  return rows.map((r) => ({ id: jobAddress(r), lastModified: r.postedAt.toISOString() }));
 }

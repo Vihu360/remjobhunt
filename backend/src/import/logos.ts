@@ -21,6 +21,9 @@ const absolute = (src: string, page: string) => {
   }
 };
 
+/** Pictures on a careers page that are the hiring system's own mark, or a parked website's. The first list of them is in the borrowed_logos migration. */
+const BORROWED = /^https:\/\/(?:assets\.cdn\.personio\.de\/build|www\.ycombinator\.com\/images|assets-cdn\.breezy\.hr\/favicon|cdn\.ashbyprd\.com\/cdn_assets|av-www\.smartrecruiters\.com\/sr-logo|jobs\.lever\.co\/img|recruitee\.com\/hubfs|forsale\.spaceship-cdn\.com|img\d\.wsimg\.com\/(?:isteam\/ip\/static|ux-assets))|\/glassdoor_logo/;
+
 /** The logo on a careers page: a logo field in its data, an image marked as the logo, or its app icon. */
 export function logoInPage(html: string, page: string, { shareImage = false } = {}) {
   const candidates = [
@@ -33,7 +36,7 @@ export function logoInPage(html: string, page: string, { shareImage = false } = 
   ];
   for (const src of candidates) {
     const url = src && absolute(src, page);
-    if (url) return url;
+    if (url && !BORROWED.test(url)) return url;
   }
   return null;
 }

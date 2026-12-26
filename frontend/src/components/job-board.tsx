@@ -8,7 +8,7 @@ import { CompanyLogo } from "./company-logo";
 import { startProgress, useListLoading } from "@/lib/progress";
 import { rememberJobsList } from "./back-to-jobs";
 import { FilterSelect } from "./filter-select";
-import { usePremium, useSavedJobs } from "./premium";
+import { useSavedJobs } from "./premium";
 import {
   ago, companyHref, EXPERIENCE, EXPERIENCE_STEPS, filtersToHref, formatCity, formatExperience, formatPay, jobHref, KINDS, PAGE_SIZE, plural, POSTED, SORTS, WORKPLACES,
   type Country, type JobCard, type JobListing, type Workplace, type JobFilters,
@@ -340,7 +340,6 @@ export function JobList({ results, filters, loading = false, preview = false }: 
   const zone = device && (ALIASES[device] ?? device);
   const now = useNow();
   const saved = useSavedJobs();
-  const { me } = usePremium();
   // One page: the jobs the API gave, all at once.
   const jobs = results.jobs;
   const pages = Math.max(1, Math.ceil(results.matching / PAGE_SIZE));
@@ -375,7 +374,6 @@ export function JobList({ results, filters, loading = false, preview = false }: 
                   {job.internship
                     ? <span className={styles.level}>Internship</span>
                     : job.experienceYears !== null && <span className={styles.level}>{formatExperience(job.experienceYears)}</span>}
-                  {me?.premium && job.yc && <span className={styles.yc}>Apply on YC</span>}
                 </p>
                 <button
                   type="button" className={styles.save} aria-pressed={saved.isSaved(job.id)}

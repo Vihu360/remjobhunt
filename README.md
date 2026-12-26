@@ -48,7 +48,9 @@ Commands, from `backend/` or with `-w backend`:
   `minPay` (yearly USD). `sort` is `newest` or `pay`.
   Pages use a cursor: the response's `nextCursor` goes back as `cursor`, with the same filters and sort, and is null on the last page.
   The response also has counts per type of work for the same filters, and `matching`, the total for the filters.
-- `GET /api/jobs/:id`: one open job with the opening of its description, all of it in `fullDescription` (premium), and the company's other roles.
+- `GET /api/jobs/:id`: one open job with the opening of its description, all of it in `fullDescription` (premium), and the company's other roles. Its id is its title, company and number, `ai-script-editor-foxelli-group-12345`: the number alone finds it, and so does the id it is saved under. Nothing sent out names the hiring system a job was read from, except the apply link itself (`backend/src/job-address.ts`).
+- `GET /api/job-address/:id`: the address of a job now, by any it has had. The job page forwards old ones itself, so nothing on the site needs it; it is there for looking one up.
+- `GET /api/logos/:slug.webp`: a company's logo as a small picture, fetched and sent by us (`backend/src/company-logo.ts`).
 - `POST /api/jobs/lookup`: `{ ids }`, up to 50 jobs by id. Jobs no longer listed come back too, with `open: false`.
 - `POST /api/saved-jobs` with `{ ids }` and `DELETE /api/saved-jobs/:id`: bookmarks, kept on the account (`saved_jobs`).
   Saving needs premium; seeing and removing what's already saved doesn't.

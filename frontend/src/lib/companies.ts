@@ -38,8 +38,6 @@ export interface CompanyDetail {
   careersUrl: string | null;
   /** Premium fields the API held back from this visitor. */
   locked?: ("website" | "careersUrl")[];
-  /** Hiring systems its jobs are read from. */
-  sources: string[];
   jobs: number;
   /** Jobs open to people anywhere. */
   anywhere: number;

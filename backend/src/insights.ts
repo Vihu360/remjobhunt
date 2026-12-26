@@ -64,7 +64,7 @@ const toInsight = (row: Row): Insight => ({
 /** Forgets the answers, for tests. */
 export const clearCached = () => cache.clear();
 /** Each answer is renewed after half an hour: the numbers barely move between imports, and the pages are read by crawlers. */
-const cache = remember<unknown>({ name: "numbers", fresh: 30 * 60_000, keep: 6 * 3_600_000, max: 1000 });
+const cache = remember<unknown>({ name: "figures", fresh: 30 * 60_000, keep: 6 * 3_600_000, max: 1000 });
 export const cached = <T>(key: string, read: () => Promise<T>) => cache.get(key, read) as Promise<T>;
 
 export interface InsightQuery {

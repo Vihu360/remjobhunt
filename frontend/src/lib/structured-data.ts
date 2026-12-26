@@ -116,7 +116,7 @@ export function jobPostingLd(job: PublicJob) {
     hiringOrganization: {
       "@type": "Organization",
       name: job.company,
-      ...(job.companyLogo && { logo: job.companyLogo }),
+      ...(job.companyLogo && { logo: absolute(job.companyLogo) }),
     },
     ...(employment && { employmentType: employment }),
     // Remote: where the person may live. Open worldwide: no limit to state.

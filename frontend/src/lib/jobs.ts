@@ -36,9 +36,6 @@ export interface Job {
   id: string;
   title: string;
   company: string;
-  source:
-    | "greenhouse" | "ashby" | "lever" | "bamboohr" | "workday" | "workable" | "smartrecruiters" | "personio" | "recruitee" | "breezy" | "rippling" | "gem" | "teamtailor" | "pinpoint" | "oracle" | "keka" | "zoho" | "website"
-    | "ycombinator";
   category: CategoryId;
   type: string | null;
   salary: Salary | null;
@@ -113,10 +110,13 @@ export function formatCity({ cities, countries }: Pick<ListedJob, "cities" | "co
 
 export const jobHref = (id: string) => `/jobs/${encodeURIComponent(id)}`;
 /**
- * The job id in a page's address. Ids can hold "%2F" or "%20" themselves, and Next gives the page the
+ * The job id in a page's address, "ai-script-editor-foxelli-group-12345". Ids from before looked otherwise (the page
+ * forwards those), and could hold "%2F" or "%20" themselves, and Next gives the page the
  * address part sometimes decoded, sometimes not: "%25" (a "%", encoded) is never in an id, so it tells which.
  */
 export const jobIdFrom = (param: string) => (param.includes("%25") ? decodeURIComponent(param) : param);
+/** Applying on Y Combinator's own jobs page takes an account there. */
+export const needsYcAccount = (applyUrl: string) => applyUrl.startsWith("https://www.ycombinator.com/");
 export const companyHref = (slug: string) => `/companies/${encodeURIComponent(slug)}`;
 export const categoryLabel = (id: CategoryId) => CATEGORIES.find((c) => c.id === id)!.label;
 
@@ -141,10 +141,10 @@ export interface ListedJob extends Job {
 
 /** What a card in a list of jobs shows. The page carries only this for each, not everything the API knows. */
 export type JobCard = Pick<ListedJob, "id" | "title" | "company" | "companyLogo" | "category" | "workplace" | "internship" | "experienceYears" | "salary"
-  | "anywhere" | "cities" | "countries" | "postedAt" | "teamZone" | "coreHours"> & { /** Applying goes through Y Combinator. */ yc?: true };
+  | "anywhere" | "cities" | "countries" | "postedAt" | "teamZone" | "coreHours">;
 
-export const toCard = ({ id, title, company, companyLogo, category, workplace, internship, experienceYears, salary, anywhere, cities, countries, postedAt, teamZone, coreHours, source }: ListedJob): JobCard =>
-  ({ id, title, company, companyLogo, category, workplace, internship, experienceYears, salary, anywhere, cities, countries, postedAt, teamZone, coreHours, ...(source === "ycombinator" && { yc: true }) });
+export const toCard = ({ id, title, company, companyLogo, category, workplace, internship, experienceYears, salary, anywhere, cities, countries, postedAt, teamZone, coreHours }: ListedJob): JobCard =>
+  ({ id, title, company, companyLogo, category, workplace, internship, experienceYears, salary, anywhere, cities, countries, postedAt, teamZone, coreHours });
 
 /** A page of results, with only what the list shows. */
 export type JobListing = Pick<JobResults, "updatedAt" | "companies" | "total" | "categories" | "matching"> & { jobs: JobCard[] };
@@ -152,7 +152,7 @@ export const toList = ({ updatedAt, companies, total, categories, matching, jobs
   ({ updatedAt, companies, total, categories, matching, jobs: jobs.map(toCard) });
 
 /** What premium adds to a job, as the API answers someone who has it. */
-export type JobPremium = Pick<JobDetail, "applyUrl" | "fullDescription" | "founders" | "founderPosts" | "source">;
+export type JobPremium = Pick<JobDetail, "applyUrl" | "fullDescription" | "founders" | "founderPosts">;
 
 /** A job as its page has it for everyone: nothing premium, and nothing the page doesn't show. */
 export type PublicJob = Pick<JobDetail, "id" | "title" | "company" | "companySlug" | "companyLogo" | "category" | "type" | "salary" | "hiresIn" | "locked" | "postedAt"

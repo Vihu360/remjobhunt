@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { absolute } from "@/lib/site";
 
-/** Private and API pages, and /jobs with filters: the same jobs in endless combinations. The sitemap lists every job. */
+/** Private and API pages (not the logos there), and /jobs with filters: the same jobs in endless combinations. The sitemap lists every job. */
 const CLOSED = ["/api/", "/saved", "/mascot", "/zz-", "/jobs?"];
 
 /**
@@ -12,7 +12,7 @@ const CLOSED = ["/api/", "/saved", "/mascot", "/zz-", "/jobs?"];
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
-      { userAgent: "*", allow: "/", disallow: CLOSED },
+      { userAgent: "*", allow: ["/", "/api/logos/"], disallow: CLOSED },
       { userAgent: "GPTBot", allow: "/", disallow: [...CLOSED, "/jobs", "/companies", "/places/*/"] },
     ],
     sitemap: absolute("/sitemap.xml"),

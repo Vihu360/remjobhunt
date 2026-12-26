@@ -1,3 +1,4 @@
+import { logoPath } from "./company-logo.ts";
 import { prisma } from "./db.ts";
 import { Prisma } from "./generated/prisma/client.ts";
 import { CONTINENTS, continentOf, COUNTRIES, slugOf, type Continent } from "./geo.ts";
@@ -86,7 +87,7 @@ async function about(where: Prisma.Sql) {
   ]);
   return {
     ...counts,
-    hiring: companies,
+    hiring: companies.map((c) => ({ ...c, logo: logoPath(c.slug, c.logo) })),
     categories: categories.filter((c) => c.id !== "other").map((c) => ({ ...c, label: CATEGORIES.find((x) => x.id === c.id)!.label })),
     workplaces,
   };

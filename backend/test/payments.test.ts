@@ -38,6 +38,9 @@ const { AccountError } = await import("../src/accounts.ts");
 const { mail } = await import("../src/email.ts");
 const { givesPremium } = await import("../src/payments.ts");
 const { premiumGate } = await import("../src/premium.ts");
+const { companySlug, saveBoardJobs } = await import("../src/import/save.ts");
+const COMPANY = "Zz Payments Test Company";
+const { jobAddress } = await import("../src/job-address.ts");
 
 const onError: ErrorRequestHandler = (error, _req, res, _next) => {
   res.status(error instanceof AccountError ? error.status : 500).json({ error: String(error.message) });
@@ -65,6 +68,7 @@ function webhook(type: string, id: string, secret = SECRET) {
 
 before(() => new Promise((resolve) => { if (site.listening) resolve(undefined); else site.once("listening", resolve); }));
 after(async () => {
+  await prisma.company.deleteMany({ where: { slug: companySlug(COMPANY) } });
   await prisma.account.deleteMany({ where: { email } });
   await prisma.emailCode.deleteMany({ where: { email } });
   await prisma.$disconnect();
@@ -110,10 +114,14 @@ test("only a signed webhook for a paid subscription unlocks premium", async () =
   assert.equal((await call("/api/checkout", { plan: "3-months" })).status, 409, "no paying twice");
 });
 
-test("saved jobs are kept on the account, in order, for its owner only", async (t) => {
-  const jobs = await prisma.job.findMany({ take: 2, select: { publicId: true }, orderBy: { id: "asc" } });
-  if (jobs.length < 2) return t.skip("no jobs imported yet");
-  const [a, b] = jobs.map((j) => j.publicId);
+test("saved jobs are kept on the account, in order, for its owner only", async () => {
+  // Jobs of its own: other tests remove theirs while this runs.
+  await saveBoardJobs({ name: COMPANY, ats: "ycombinator", token: "zz-payments" }, "ycombinator", ["a", "b"].map((id) => ({
+    id: `ycombinator-zz-payments-${id}`, title: `Role ${id}`, company: COMPANY, source: "ycombinator" as const, category: "engineering" as const, type: null, salary: null,
+    hiresIn: "Remote", applyUrl: "https://example.com/apply", postedAt: new Date().toISOString(), teamZone: null, coreHours: null, description: [],
+  })));
+  const jobs = await prisma.job.findMany({ where: { companyName: COMPANY }, orderBy: { id: "asc" } });
+  const [a, b] = jobs.map(jobAddress);
   const saved = async () => (await call("/api/account")).data.savedJobs;
   assert.equal((await call("/api/saved-jobs", { ids: [a] }, {})).status, 401);
   assert.equal((await call("/api/saved-jobs", { ids: [b, a, "no-such-job"] })).status, 200);

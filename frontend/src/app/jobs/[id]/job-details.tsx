@@ -11,7 +11,7 @@ import { PremiumButton } from "@/components/premium";
 import { SaveButton } from "@/components/save-button";
 import type { AdSpace } from "@/lib/ads";
 import { CATEGORY_ICONS } from "@/lib/category-icons";
-import { ago, categoryLabel, companyHref, experienceRange, filtersToHref, formatExperience, formatPay, jobHref, WORKPLACES, type JobPremium, type PublicJob } from "@/lib/jobs";
+import { ago, categoryLabel, companyHref, experienceRange, filtersToHref, formatExperience, formatPay, jobHref, needsYcAccount, WORKPLACES, type JobPremium, type PublicJob } from "@/lib/jobs";
 import { breadcrumbLd, jobPostingLd } from "@/lib/structured-data";
 import { jobProps, tracked } from "@/lib/tracking";
 import { useUnlocked } from "@/lib/unlocked";
@@ -87,7 +87,7 @@ export function JobDetails({ view: { job, postedOn, age, countryNames, now }, ad
           <h2>Apply for this role</h2>
           {!applyUrl ? (
             <p>{waiting ? "Opening the apply link…" : failed ? "The apply link didn’t load just now." : <>The link to apply for this role at {job.company} comes with premium.</>}</p>
-          ) : more?.source === "ycombinator" ? (
+          ) : needsYcAccount(applyUrl) ? (
             <p>
               {job.company} hires through Y Combinator’s Work at a Startup. Applying there needs a free YC account. Nothing goes through us.
             </p>
@@ -98,7 +98,7 @@ export function JobDetails({ view: { job, postedOn, age, countryNames, now }, ad
           )}
           {applyUrl ? (
             <a className={`button ${styles.applyButton}`} href={applyUrl} target="_blank" rel="noopener noreferrer"
-              {...tracked("apply_clicked", { ...jobProps(job), hiring_system: more?.source })}>
+              {...tracked("apply_clicked", jobProps(job))}>
               Apply now <ExternalLink size={18} aria-hidden />
             </a>
           ) : waiting ? (

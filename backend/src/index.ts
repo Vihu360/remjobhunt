@@ -18,6 +18,8 @@ import { searchWebsites } from "./import/website-boards.ts";
 import { discoverWorkingNomads } from "./import/workingnomads.ts";
 import { importJobs } from "./import/run.ts";
 import { BadCursor, CATEGORIES, countriesWithJobs, EXPERIENCE, getJob, jobsById, POSTED_WITHIN, searchJobs, shown, sitemapJobs, sitemapSummary, summary, type Experience, type PostedWithin } from "./jobs.ts";
+import { findJobs } from "./job-address.ts";
+import { logoRoutes } from "./company-logo.ts";
 import { insight, report } from "./insights.ts";
 import { perVisitor } from "./limits.ts";
 import { cityPlace, countryPlace, places } from "./places.ts";
@@ -35,6 +37,8 @@ app.disable("x-powered-by");
 app.use(webhookRoute);
 app.use(adFormRoutes);
 app.use(express.json({ limit: "10kb" }));
+// The same for everyone, so before the gate, which tells browsers and the network not to keep an answer.
+app.use(logoRoutes);
 // Before every route: apply links and founder details only go to premium.
 app.use(premiumGate);
 app.use(accountRoutes);
@@ -121,6 +125,16 @@ app.get("/api/jobs/:id", async (req, res) => {
     return;
   }
   res.json(job);
+});
+
+/** A job's address now, from any it has had: the site forwards old addresses there. */
+app.get("/api/job-address/:id", async (req, res) => {
+  const job = (await findJobs([req.params.id])).get(req.params.id);
+  if (!job) {
+    res.status(404).json({ error: "We don't know this job." });
+    return;
+  }
+  res.json({ id: job.address });
 });
 
 /** Every company we follow, hiring now or not, one page at a time: most jobs first, most recently hiring, or A to Z. */
