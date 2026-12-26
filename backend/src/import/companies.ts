@@ -12,6 +12,8 @@ export interface Board {
   token: string;
   /** Read only this country's jobs: for worldwide employers whose other jobs would swamp the site. */
   only?: "IN";
+  /** For a company whose name another one has already: its website, which tells them apart (namesakes.ts). */
+  website?: string;
 }
 
 // Companies whose public job boards had remote jobs when checked on 2026-12-18.

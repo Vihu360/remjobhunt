@@ -11,7 +11,7 @@ import { lookUpNewCompany } from "./company-info.ts";
 import { fillFounders, fillHiringContacts } from "./people.ts";
 import { fillWebsites } from "./websites.ts";
 import { fillOwnLinks } from "./own-links.ts";
-import { closeDroppedBoards, FAILING_HOURS, markDuplicates, saveBoardFailure, saveBoardJobs, type Origin } from "./save.ts";
+import { boardCompanySlug, closeDroppedBoards, FAILING_HOURS, markDuplicates, saveBoardFailure, saveBoardJobs, type Origin } from "./save.ts";
 import { fetchNextLeap } from "./nextleap.ts";
 import { fetchRemoteOk } from "./remoteok.ts";
 import { fetchWellfound } from "./wellfound.ts";
@@ -186,11 +186,15 @@ export async function importJobs(log: (line: string) => void = () => {}, { force
     // Boards found in Common Crawl, on investors' portfolio boards or on Hacker News, for companies not already read another way.
     // Companies are matched however their name is written: "Acme Inc." on one board is "Acme" on another.
     const plannedCompanies = new Set([...plan.values()].map((p) => companyIdentity(p.board.name)));
+    // One shown to be another company by the same name is read as well, under its own website (namesakes.ts).
+    const namesakes = new Set<string>();
     for (const found of await prisma.foundBoard.findMany({ where: { wanted: { gt: 0 }, companyName: { not: null } } })) {
-      const board: Board = { name: found.companyName!, ats: found.ats, token: found.token };
-      if (plan.has(key(board)) || plannedCompanies.has(companyIdentity(board.name))) continue;
+      const board: Board = { name: found.companyName!, ats: found.ats, token: found.token, ...(found.ownWebsite && { website: found.ownWebsite }) };
+      if (plan.has(key(board))) continue;
+      const [taken, company] = board.website ? [namesakes, boardCompanySlug(board)] : [plannedCompanies, companyIdentity(board.name)];
+      if (taken.has(company)) continue;
       plan.set(key(board), { board, origin: found.foundVia, listed: [] });
-      plannedCompanies.add(companyIdentity(board.name));
+      taken.add(company);
     }
 
     // YC companies without a board of their own: their YC jobs, applied for on ycombinator.com.

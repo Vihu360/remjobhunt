@@ -12,6 +12,7 @@ import { cleanUpDaily } from "./import/cleanup.ts";
 import { DISCOVERABLE, discoverBoards } from "./import/commoncrawl.ts";
 import { discoverHackerNews } from "./import/hackernews.ts";
 import { discoverHimalayas } from "./import/himalayas.ts";
+import { findNamesakes } from "./import/namesakes.ts";
 import { discoverPortfolio } from "./import/portfolio.ts";
 import { discoverRemjobs } from "./import/remjobs.ts";
 import { searchWebsites } from "./import/website-boards.ts";
@@ -311,6 +312,8 @@ async function discover() {
     if (process.env.HIMALAYAS_API_KEY) await discoverHimalayas(log).catch((error) => console.error("Himalayas discovery failed:", error));
     // Companies the name search found no board for: looked for on their own websites.
     await searchWebsites(log).catch((error) => console.error("Website search failed:", error));
+    // Boards of companies whose name another one has: quick, and before the crawls, which take hours.
+    await findNamesakes(log).catch((error) => console.error("Same names failed:", error));
     // An open list of boards, filtered: up to three hours a day until all are checked.
     await discoverAtsList(log).catch((error) => console.error("Board list failed:", error));
     for (const ats of DISCOVERABLE) await discoverBoards(ats, { crawls: 2, recheckDays: DISCOVER_EVERY_DAYS }, log);

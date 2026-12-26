@@ -92,6 +92,8 @@ const BOARD_PAGES: Record<Ats, (token: string) => string> = {
   ycombinator: (t) => `https://www.ycombinator.com/companies/${t}/jobs`,
   website: (t) => `https://${t}`,
 };
+/** The careers page a board is on. */
+export const boardUrl = ({ ats, token }: Pick<Board, "ats" | "token">) => BOARD_PAGES[ats](token);
 
 
 const plain = (title: string) => title.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();

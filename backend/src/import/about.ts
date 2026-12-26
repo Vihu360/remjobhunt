@@ -1,5 +1,6 @@
 import { prisma } from "../db.ts";
 import type { Board } from "./companies.ts";
+import { boardUrl, companyIdentity } from "./direct-boards.ts";
 import { politePage, Refused } from "./logos.ts";
 import { getJson, greenhouseJson, USER_AGENT } from "./http.ts";
 import { decodeEntities, htmlToLines } from "./text.ts";
@@ -112,6 +113,20 @@ async function fromBoard({ ats, token }: Pick<Board, "ats" | "token">): Promise<
     default:
       return { lines: null, website: null };
   }
+}
+
+/**
+ * The website of the company whose board this is, by the board itself. Systems that don't name it often link to it from
+ * the board's page: such a link counts only when its domain has the company's name in it, as others go anywhere.
+ */
+export async function boardWebsite(board: Pick<Board, "ats" | "token" | "name">) {
+  const named = (await fromBoard(board)).website;
+  if (named) return named;
+  const word = companyIdentity(board.name).split(" ").find((w) => w.length >= 3);
+  if (!word) return null;
+  const page = await getText(boardUrl(board));
+  const links = [...page.matchAll(/<a\b[^>]*href="(https?:[^"]+)/gi)].map((m) => websiteOf(m[1]));
+  return links.find((link) => link && new URL(link).hostname.replace(/[^a-z0-9]/g, "").includes(word)) ?? null;
 }
 
 /**

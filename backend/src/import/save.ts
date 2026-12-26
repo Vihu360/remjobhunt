@@ -15,11 +15,19 @@ export type Origin = "curated" | "wellfound" | "weworkremotely" | "ycombinator" 
 /** "Acme Labs, Inc." → "acme-labs-inc". */
 export const companySlug = (name: string) => companyIdentity(name).replace(/ /g, "-") || "company";
 
+/** The slug of a board's company. One that shares its name with another has its website in it: "vegaclaims-com", "florence-care-nl". */
+export function boardCompanySlug({ name, website }: Pick<Board, "name" | "website">) {
+  const slug = companySlug(name);
+  if (!website) return slug;
+  const host = new URL(website).hostname.toLowerCase().replace(/^www\./, "").replace(/[^a-z0-9]+/g, "-");
+  return host.startsWith(slug) ? host : `${slug}-${host}`;
+}
+
 /** The board's row, made along with its company when new. A board on our own list stays "curated". */
 export async function ensureBoard(tx: Tx, board: Board, origin: Origin, careersUrl: string | null = null) {
   const company = await tx.company.upsert({
-    where: { slug: companySlug(board.name) },
-    create: { slug: companySlug(board.name), name: board.name, careersUrl },
+    where: { slug: boardCompanySlug(board) },
+    create: { slug: boardCompanySlug(board), name: board.name, careersUrl, ...(board.website && { websiteUrl: board.website }) },
     update: careersUrl ? { careersUrl } : {},
   });
   const existing = await tx.board.findUnique({ where: { ats_token: { ats: board.ats, token: board.token } } });
