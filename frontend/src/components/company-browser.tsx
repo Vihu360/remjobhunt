@@ -14,7 +14,7 @@ import styles from "./companies.module.css";
 const CHIPS = 8;
 
 /** Search, type of work and sort for the company directory. The cards are passed in, rendered on the server. */
-export function CompanyBrowser({ filters, results, children }: { filters: CompanyFilters; results: CompanyResults; children: React.ReactNode }) {
+export function CompanyBrowser({ filters, total, all, categories, count, children }: Pick<CompanyResults, "total" | "all" | "categories"> & { filters: CompanyFilters; /** Cards on this page. */ count: number; children: React.ReactNode }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [list, loading] = useListLoading<HTMLDivElement>(companiesHref(filters));
@@ -32,7 +32,6 @@ export function CompanyBrowser({ filters, results, children }: { filters: Compan
   // One event once the choices settle, with what they found: not one for every letter typed.
   const changed = useRef(false);
   const { q, category, sort } = filters;
-  const { total } = results;
   useEffect(() => {
     if (!changed.current) return;
     const settled = setTimeout(() => {
@@ -54,9 +53,9 @@ export function CompanyBrowser({ filters, results, children }: { filters: Compan
   }
 
   // The types with the most companies, plus the one picked; the rest wait behind "more".
-  const biggest = new Set([...results.categories].sort((a, b) => b.count - a.count).slice(0, CHIPS).map((c) => c.id));
-  const kinds = allKinds ? results.categories : results.categories.filter((c) => biggest.has(c.id) || c.id === shown.category);
-  const hidden = results.categories.length - kinds.length;
+  const biggest = new Set([...categories].sort((a, b) => b.count - a.count).slice(0, CHIPS).map((c) => c.id));
+  const kinds = allKinds ? categories : categories.filter((c) => biggest.has(c.id) || c.id === shown.category);
+  const hidden = categories.length - kinds.length;
   return (
     <>
       <div className={styles.controls}>
@@ -86,7 +85,7 @@ export function CompanyBrowser({ filters, results, children }: { filters: Compan
 
       <div className={styles.chips} role="group" aria-label="Type of work">
         <button type="button" aria-pressed={shown.category === ""} onClick={() => update({ category: "" })}>
-          All companies <span>{results.all.toLocaleString("en")}</span>
+          All companies <span>{all.toLocaleString("en")}</span>
         </button>
         {kinds.map((c) => (
           <button key={c.id} type="button" data-category={c.id} aria-pressed={shown.category === c.id}
@@ -101,7 +100,7 @@ export function CompanyBrowser({ filters, results, children }: { filters: Compan
         )}
       </div>
 
-      <div ref={list} className={styles.results}>{loading || pending ? <CompanyCardsSkeleton count={results.companies.length || 9} /> : children}</div>
+      <div ref={list} className={styles.results}>{loading || pending ? <CompanyCardsSkeleton count={count || 9} /> : children}</div>
     </>
   );
 }

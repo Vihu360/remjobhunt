@@ -53,6 +53,21 @@ export interface CompanyDetail {
   countries: { code: string; count: number }[];
 }
 
+/** What premium adds to a company, as the API answers someone who has it. */
+export type CompanyPremium = Pick<CompanyDetail, "website" | "careersUrl">;
+
+const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
+
+/** A company as its page has it for everyone. Field by field, so one added to the API later isn't sent until it's listed here. */
+export const toPublicCompany = (c: CompanyDetail) => ({
+  slug: c.slug, name: c.name, logo: c.logo, description: c.description, locked: c.locked, jobs: c.jobs, anywhere: c.anywhere, paid: c.paid, usdPay: c.usdPay,
+  categories: c.categories, workplaces: c.workplaces, countries: c.countries.map(({ code, count }) => ({ code, count, name: countryNames.of(code) ?? code })),
+});
+export type PublicCompany = ReturnType<typeof toPublicCompany>;
+
+export const money = (n: number) => `$${Math.round(n / 1000)}K`;
+export const roles = (n: number) => `${n.toLocaleString("en")} open ${n === 1 ? "role" : "roles"}`;
+
 export const COMPANY_SORTS = { jobs: "Most open roles", newest: "Recently hiring", name: "A to Z" } as const;
 export type CompanySort = keyof typeof COMPANY_SORTS;
 

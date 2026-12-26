@@ -4,12 +4,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CityWindows } from "@/components/city-windows";
 import { Mascot } from "@/components/mascot";
-import { JobsSection } from "@/components/jobs-section";
+import { LatestJobs } from "@/components/jobs-section";
 import { SearchForm, UrlSearchForm } from "@/components/search-form";
 import { SignupForm } from "@/components/signup-form";
 import { JobCardsSkeleton } from "@/components/skeleton";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
 import { JsonLd } from "@/components/json-ld";
+import { NO_FILTERS, type JobFilters } from "@/lib/jobs";
 import { faqLd, organizationLd, websiteLd } from "@/lib/structured-data";
 import styles from "./page.module.css";
 
@@ -27,7 +28,10 @@ const PROMISES = [
   { question: "How is it different from other job boards?", answer: "Companies don’t pay to be listed here. We collect jobs from their careers pages, hide repeats of the same role, and remove jobs once they close or are 15 days old." },
 ];
 
-export default function Home({ searchParams }: PageProps<"/">) {
+const LATEST: JobFilters = { ...NO_FILTERS, workplace: ["remote"] };
+
+/** The same for everyone. An old address with a search or filter on it goes to /jobs: redirects in next.config.ts. */
+export default function Home() {
   return (
     <>
       <SiteHeader />
@@ -57,7 +61,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
             <Link className="button" href="/jobs?workplace=remote">Show all remote jobs <ArrowRight size={18} aria-hidden /></Link>
           </div>
           <Suspense fallback={<JobCardsSkeleton count={6} preview />}>
-            <JobsSection preview searchParams={searchParams} />
+            <LatestJobs filters={LATEST} />
           </Suspense>
         </section>
 

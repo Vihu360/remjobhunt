@@ -139,6 +139,40 @@ export interface ListedJob extends Job {
   regions: string[];
 }
 
+/** What a card in a list of jobs shows. The page carries only this for each, not everything the API knows. */
+export type JobCard = Pick<ListedJob, "id" | "title" | "company" | "companyLogo" | "category" | "workplace" | "internship" | "experienceYears" | "salary"
+  | "anywhere" | "cities" | "countries" | "postedAt" | "teamZone" | "coreHours"> & { /** Applying goes through Y Combinator. */ yc?: true };
+
+export const toCard = ({ id, title, company, companyLogo, category, workplace, internship, experienceYears, salary, anywhere, cities, countries, postedAt, teamZone, coreHours, source }: ListedJob): JobCard =>
+  ({ id, title, company, companyLogo, category, workplace, internship, experienceYears, salary, anywhere, cities, countries, postedAt, teamZone, coreHours, ...(source === "ycombinator" && { yc: true }) });
+
+/** A page of results, with only what the list shows. */
+export type JobListing = Pick<JobResults, "updatedAt" | "companies" | "total" | "categories" | "matching"> & { jobs: JobCard[] };
+export const toList = ({ updatedAt, companies, total, categories, matching, jobs }: JobResults): JobListing =>
+  ({ updatedAt, companies, total, categories, matching, jobs: jobs.map(toCard) });
+
+/** What premium adds to a job, as the API answers someone who has it. */
+export type JobPremium = Pick<JobDetail, "applyUrl" | "fullDescription" | "founders" | "founderPosts" | "source">;
+
+/** A job as its page has it for everyone: nothing premium, and nothing the page doesn't show. */
+export type PublicJob = Pick<JobDetail, "id" | "title" | "company" | "companySlug" | "companyLogo" | "category" | "type" | "salary" | "hiresIn" | "locked" | "postedAt"
+  | "workplace" | "internship" | "experienceYears" | "anywhere" | "cities" | "countries" | "regions" | "description" | "hiringContacts"> & {
+  related: Omit<JobDetail["related"], "similar"> & { similar: Pick<ListedJob, "id" | "title" | "company" | "companyLogo" | "category" | "workplace" | "hiresIn" | "salary" | "postedAt">[] };
+};
+
+/** Field by field, so one added to the API later isn't sent until it's listed here. */
+export const toPublicJob = (job: JobDetail): PublicJob => ({
+  id: job.id, title: job.title, company: job.company, companySlug: job.companySlug, companyLogo: job.companyLogo, category: job.category, type: job.type,
+  salary: job.salary, hiresIn: job.hiresIn, locked: job.locked, postedAt: job.postedAt, workplace: job.workplace, internship: job.internship,
+  experienceYears: job.experienceYears, anywhere: job.anywhere, cities: job.cities, countries: job.countries, regions: job.regions,
+  description: job.description, hiringContacts: job.hiringContacts,
+  related: {
+    companyJobs: job.related.companyJobs, categoryJobs: job.related.categoryJobs,
+    companyRoles: job.related.companyRoles,
+    similar: job.related.similar.map(({ id, title, company, companyLogo, category, workplace, hiresIn, salary, postedAt }) => ({ id, title, company, companyLogo, category, workplace, hiresIn, salary, postedAt })),
+  },
+});
+
 export interface JobResults {
   updatedAt: string | null;
   /** Every company we follow, hiring now or not, whatever the filters. */

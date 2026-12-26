@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { HiringCompanies } from "@/components/hiring-companies";
 import { infoMetadata } from "@/components/info-page";
 import info from "@/components/info-page.module.css";
 import { PlaceFinder } from "@/components/place-finder";
-import { cityFilter, cityLinks, countryLink, countryText, Crumbs, getCountry, getPlaces, HiringCompanies, NOT_FOUND, placeFacts, PlaceShell } from "@/components/place-page";
+import { cityFilter, cityLinks, countryLink, countryText, Crumbs, placeFacts, PlaceShell } from "@/components/place-page";
 import { PlaceSkeleton } from "@/components/place-skeleton";
 import styles from "@/components/places.module.css";
+import { getCountry, getPlaces } from "@/lib/cached";
 import { number } from "@/lib/insights";
 import { filtersToHref } from "@/lib/jobs";
 import { MIN_COMPANIES, placeHref, type CountryDetail, type Places } from "@/lib/places";
@@ -16,6 +18,7 @@ import { SITE_NAME } from "@/lib/site";
 /** A continent ("europe") or a country ("germany"). */
 async function getPlace(slug: string) {
   const places = await getPlaces();
+  if (!places) throw new Error("The places didn’t load.");
   const continent = places.continents.find((c) => c.id === slug);
   if (continent) return { places, continent };
   const country = await getCountry(slug);
@@ -23,8 +26,8 @@ async function getPlace(slug: string) {
 }
 
 export async function generateMetadata({ params }: PageProps<"/places/[place]">): Promise<Metadata> {
-  const place = await getPlace((await params).place).catch(() => null);
-  if (!place) return NOT_FOUND;
+  const place = await getPlace((await params).place);
+  if (!place) notFound();
   if (place.continent) {
     const { id, name, jobs, companies } = place.continent;
     return infoMetadata(placeHref(id), `Jobs in ${name} by Country and City · ${SITE_NAME}`,
@@ -81,7 +84,7 @@ function Country({ places, country }: { places: Places; country: CountryDetail }
           { id: "cities", title: "By city", note: "Cities where at least five companies are hiring.", links: cityLinks(cities, [country], false) },
         ]} />
       )}
-      <HiringCompanies place={country} where={where} jobsHref={filtersToHref({ country: [code] })} />
+      <HiringCompanies place={{ companies: country.companies, hiring: country.hiring }} where={where} jobsHref={filtersToHref({ country: [code] })} />
     </>
   );
 }

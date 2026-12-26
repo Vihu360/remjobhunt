@@ -3,8 +3,9 @@ import Link from "next/link";
 import { infoMetadata } from "@/components/info-page";
 import info from "@/components/info-page.module.css";
 import { PlaceFinder } from "@/components/place-finder";
-import { cityLinks, countryLink, Crumbs, getPlaces, PlaceShell } from "@/components/place-page";
+import { cityLinks, countryLink, Crumbs, PlaceShell } from "@/components/place-page";
 import { PlacesSkeleton } from "@/components/place-skeleton";
+import { getPlaces } from "@/lib/cached";
 import { number } from "@/lib/insights";
 import { filtersToHref } from "@/lib/jobs";
 import { LANDINGS } from "@/lib/landing";
@@ -25,7 +26,7 @@ export default function PlacesPage() {
 }
 
 async function AllPlaces() {
-  const places = await getPlaces().catch(() => null);
+  const places = await getPlaces();
   if (!places?.jobs) return <p className={info.note}>The places didn’t load just now. Wait a moment, then reload the page.</p>;
   // A country with its own remote page goes there; the rest to the list, filtered.
   const remotePages = new Map(LANDINGS.filter((l) => l.lang === "en" && l.countries.length === 1).map((l) => [l.countries[0], l.path]));

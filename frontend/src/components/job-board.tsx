@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { ArrowRight, ArrowUpRight, Building2, ChevronDown, Clock, ChevronLeft, ChevronRight, Bookmark, Globe, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
@@ -8,10 +8,10 @@ import { CompanyLogo } from "./company-logo";
 import { startProgress, useListLoading } from "@/lib/progress";
 import { rememberJobsList } from "./back-to-jobs";
 import { FilterSelect } from "./filter-select";
-import { useSavedJobs } from "./premium";
+import { usePremium, useSavedJobs } from "./premium";
 import {
   ago, companyHref, EXPERIENCE, EXPERIENCE_STEPS, filtersToHref, formatCity, formatExperience, formatPay, jobHref, KINDS, PAGE_SIZE, plural, POSTED, SORTS, WORKPLACES,
-  type Country, type Job, type Workplace, type JobFilters, type JobResults,
+  type Country, type JobCard, type JobListing, type Workplace, type JobFilters,
 } from "@/lib/jobs";
 import { setZone, useZone } from "@/lib/stored";
 import { track } from "@/lib/analytics";
@@ -39,7 +39,7 @@ const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
 
 /** Types of work as radio buttons, with a box to find one. "All types" and the picked one always show. */
 function KindList({ kinds, total, selected, onChange }: {
-  kinds: JobResults["categories"]; total: number; selected: JobFilters["category"]; onChange: (id: JobFilters["category"]) => void;
+  kinds: JobListing["categories"]; total: number; selected: JobFilters["category"]; onChange: (id: JobFilters["category"]) => void;
 }) {
   const [find, setFind] = useState("");
   const words = find.trim().toLowerCase();
@@ -134,7 +134,7 @@ function FilterGroup({ title, open, onToggle, children }: {
   );
 }
 
-export function JobBoard({ results, filters, countries, ads }: { results: JobResults; filters: JobFilters; countries: Country[]; ads: AdSpace | null }) {
+export function JobBoard({ results, filters, countries, ads }: { results: JobListing; filters: JobFilters; countries: Country[]; ads: AdSpace | null }) {
   const device = useZone();
   const zone = device && (ALIASES[device] ?? device);
   const router = useRouter();
@@ -335,11 +335,12 @@ export function JobBoard({ results, filters, countries, ads }: { results: JobRes
   );
 }
 
-export function JobList({ results, filters, loading = false, preview = false }: { results: JobResults; filters: JobFilters; loading?: boolean; preview?: boolean }) {
+export function JobList({ results, filters, loading = false, preview = false }: { results: JobListing; filters: JobFilters; loading?: boolean; preview?: boolean }) {
   const device = useZone();
   const zone = device && (ALIASES[device] ?? device);
   const now = useNow();
   const saved = useSavedJobs();
+  const { me } = usePremium();
   // One page: the jobs the API gave, all at once.
   const jobs = results.jobs;
   const pages = Math.max(1, Math.ceil(results.matching / PAGE_SIZE));
@@ -374,7 +375,7 @@ export function JobList({ results, filters, loading = false, preview = false }: 
                   {job.internship
                     ? <span className={styles.level}>Internship</span>
                     : job.experienceYears !== null && <span className={styles.level}>{formatExperience(job.experienceYears)}</span>}
-                  {job.applyUrl && job.source === "ycombinator" && <span className={styles.yc}>Apply on YC</span>}
+                  {me?.premium && job.yc && <span className={styles.yc}>Apply on YC</span>}
                 </p>
                 <button
                   type="button" className={styles.save} aria-pressed={saved.isSaved(job.id)}
@@ -445,7 +446,7 @@ function Pagination({ filters, pages }: { filters: JobFilters; pages: number }) 
 }
 
 /** The viewer's 24 hours, with their 9 to 5 in white and the team's core hours in ink. */
-function DayRuler({ job, zone, now }: { job: Job; zone: string | null; now: number | null }) {
+function DayRuler({ job, zone, now }: { job: JobCard; zone: string | null; now: number | null }) {
   const percent = (hour: number) => `${(hour / 24) * 100}%`;
   const hours = job.coreHours && job.teamZone && zone && now ? teamHoursInDay(job.coreHours, job.teamZone, zone, now) : null;
 

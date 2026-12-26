@@ -121,3 +121,9 @@ export function useSavedIds() {
   const raw = useSyncExternalStore(subscribe, () => savedIds().join(","), () => "");
   return raw ? raw.split(",") : [];
 }
+
+// Whether whoever uses this browser had premium last time, so their page can say it's on its way instead of offering
+// it to them for a moment. It opens nothing: the API decides that.
+const HAD_PREMIUM = "had-premium";
+export const rememberPremium = (premium: boolean) => { if ((read(HAD_PREMIUM) === "1") !== premium) write(HAD_PREMIUM, premium ? "1" : ""); };
+export const useHadPremium = () => useSyncExternalStore(subscribe, () => read(HAD_PREMIUM) === "1", () => false);

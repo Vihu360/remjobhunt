@@ -1,4 +1,5 @@
 import type { CategoryId } from "./jobs";
+import { PLACE_LINKS, ROLE_LINKS } from "./landing-links";
 import { ROLE_LANDINGS } from "./landing-roles";
 import { SITE_NAME } from "./site";
 
@@ -234,3 +235,7 @@ export const ALL_LANDINGS = [...LANDINGS, ...ROLE_LANDINGS];
 
 /** The pages under /remote-jobs/, by slug. */
 export const REMOTE_JOBS = new Map(ALL_LANDINGS.filter((l) => l.path.startsWith("/remote-jobs/")).map((l) => [l.path.split("/").pop()!, l]));
+
+// Stops the build when a page is added, renamed or removed in one list only.
+const names = (links: { path: string; label: string }[]) => links.map((l) => `${l.path} ${l.label}`).join("\n");
+if (names(LANDINGS) !== names(PLACE_LINKS) || names(ROLE_LANDINGS) !== names(ROLE_LINKS)) throw new Error("lib/landing-links.ts doesn’t list the same pages as lib/landing.ts and lib/landing-roles.ts.");

@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { JsonLd } from "@/components/json-ld";
-import { JobsSection } from "@/components/jobs-section";
+import { aroundJobs, FixedJobs } from "@/components/jobs-section";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
 import { Bone, JobBoardSkeleton } from "@/components/skeleton";
-import { getJson } from "@/lib/api";
-import { filtersToParams, jobsApiPath, NO_FILTERS, type CategoryId, type JobResults } from "@/lib/jobs";
+import { getCounts, getNumbers } from "@/lib/cached";
+import { jobsApiPath, NO_FILTERS, type CategoryId, type JobFilters } from "@/lib/jobs";
 import { insightPath, number, paySentence, type PageInsight } from "@/lib/insights";
 import { LANDINGS, type Landing } from "@/lib/landing";
 import { ROLE_LANDINGS } from "@/lib/landing-roles";
@@ -16,7 +16,7 @@ import boardStyles from "@/app/page.module.css";
 import styles from "./landing-page.module.css";
 
 /** The filters a page lists: one type of work anywhere, or remote jobs aimed at a market's countries plus those open worldwide. */
-const filtersOf = ({ countries, category }: Landing) => ({ ...NO_FILTERS, category: category ?? ("" as const), country: countries, anywhere: !category, workplace: ["remote" as const] });
+const filtersOf = ({ countries, category }: Landing): JobFilters => ({ ...NO_FILTERS, category: category ?? ("" as const), country: countries, anywhere: !category, workplace: ["remote" as const] });
 
 export function landingMetadata(landing: Landing): Metadata {
   const languages = landing.translation
@@ -37,6 +37,7 @@ const TEXT = {
 
 export function LandingPage({ landing }: { landing: Landing }) {
   const text = TEXT[landing.lang];
+  const around = aroundJobs();
   return (
     <>
       <SiteHeader />
@@ -55,7 +56,7 @@ export function LandingPage({ landing }: { landing: Landing }) {
         {/* The job board itself is in English. */}
         <div lang="en">
           <Suspense fallback={<JobBoardSkeleton />}>
-            <JobsSection searchParams={Promise.resolve(Object.fromEntries(filtersToParams(filtersOf(landing))))} />
+            <FixedJobs filters={filtersOf(landing)} around={around} />
           </Suspense>
         </div>
         <Suspense fallback={null}>
@@ -91,7 +92,7 @@ const CATEGORY_FR: Partial<Record<CategoryId, string>> = {
 
 /** The page's question answered in a few sentences with today's numbers, above the jobs: what answer engines quote. */
 async function Answer({ landing }: { landing: Landing }) {
-  const now = await getJson<PageInsight>(insightPath(filtersOf(landing)));
+  const now = await getNumbers<PageInsight>(insightPath(filtersOf(landing)));
   if (!now?.jobs) return null;
   if (landing.lang === "fr") {
     const n = (value: number) => value.toLocaleString("fr-FR");
@@ -112,10 +113,10 @@ async function Answer({ landing }: { landing: Landing }) {
 /** Questions people ask about remote work in this place, with today's numbers. Shown on the page and given as FAQPage data. */
 async function Questions({ landing, heading }: { landing: Landing; heading: string }) {
   if (landing.work) {
-    const now = await getJson<PageInsight>(insightPath(filtersOf(landing)));
+    const now = await getNumbers<PageInsight>(insightPath(filtersOf(landing)));
     return <Faq faq={[...pay(landing.work, now), ...landing.faq, legit(landing)]} heading={heading} lang={landing.lang} />;
   }
-  const results = await getJson<JobResults>(jobsApiPath(filtersOf(landing), undefined, 1));
+  const results = await getCounts(jobsApiPath(filtersOf(landing), undefined, 1));
   const top = (results?.categories ?? []).filter((c) => c.count > 0 && c.id !== "other").sort((a, b) => b.count - a.count).slice(0, 3);
   const faq = [...(results ? [count(landing, results.matching, top.map((c) => c.id), top.map((c) => c.label))] : []), legit(landing), ...landing.faq];
   return <Faq faq={faq} heading={heading} lang={landing.lang} />;

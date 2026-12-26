@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { MyAd } from "@/lib/ads";
 import { identify, track } from "@/lib/analytics";
-import { saveJob, syncSavedJobs, unsaveJob, useSavedIds } from "@/lib/stored";
+import { rememberPremium, saveJob, syncSavedJobs, unsaveJob, useSavedIds } from "@/lib/stored";
 import { PremiumModal, type View } from "./premium-modal";
 
 export interface Plan {
@@ -98,15 +98,10 @@ export function PremiumProvider({ children }: { children: ReactNode }) {
 
   const accept = useCallback((next: Me) => {
     setMe(next);
+    rememberPremium(next.premium);
     void identify(next.account && { email: next.account.email, premium: next.premium, plan: next.account.subscription?.plan ?? null });
     void syncSavedJobs(next.account?.email ?? null, next.premium, next.savedJobs);
   }, []);
-
-  const update = useCallback((next: Me) => {
-    accept(next);
-    // The page was rendered for who they were before: render it again, with or without what's premium.
-    router.refresh();
-  }, [accept, router]);
 
   const load = useCallback(() => askWho().then(accept).catch(() => {}).finally(() => setLoaded(true)), [accept]);
   /** `source` says which button it was, to see what makes people want premium. */
@@ -134,7 +129,7 @@ export function PremiumProvider({ children }: { children: ReactNode }) {
       for (let i = 0; i < 8; i++) {
         const now = await request<Me>("/api/account/refresh", {}).catch(() => null);
         if (now?.premium) {
-          update(now);
+          accept(now);
           track("premium_purchased", { plan: now.account?.subscription?.plan, price: now.plans.find((p) => p.id === now.account?.subscription?.plan)?.price });
           return setView("done");
         }
@@ -143,18 +138,18 @@ export function PremiumProvider({ children }: { children: ReactNode }) {
       setView("slow");
     }
     void start();
-  }, [load, router, update]);
+  }, [accept, load, router]);
 
-  /** After a change made elsewhere on the page: asks again, and renders the page again. */
+  /** After a change made elsewhere on the page: asks again. */
   const reload = useCallback(async () => {
-    update(await request<Me>("/api/account"));
-  }, [update]);
+    accept(await request<Me>("/api/account"));
+  }, [accept]);
 
   const value = useMemo(() => ({ me, loaded, open, reload }), [me, loaded, open, reload]);
   return (
     <Premium value={value}>
       {children}
-      <PremiumModal view={view} setView={setView} me={me} onChange={update} />
+      <PremiumModal view={view} setView={setView} me={me} onChange={accept} />
     </Premium>
   );
 }

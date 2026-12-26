@@ -1,3 +1,6 @@
+"use client";
+
+// Rendered on the server too: a client component only so that a page's data names it instead of listing every shape.
 import info from "./info-page.module.css";
 import places from "./places.module.css";
 import { Bone } from "./skeleton";

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { getJson } from "@/lib/api";
+import { getNumbers } from "@/lib/cached";
 import type { Report } from "@/lib/insights";
 import { OPEN_GRAPH } from "@/lib/site";
 import { breadcrumbLd } from "@/lib/structured-data";
@@ -33,7 +33,7 @@ export function InfoPage({ path, name, title, parent, children }: { path: string
 
 /** Today's numbers, given to `children`; a short note when they can't be read. Goes inside <Suspense>. */
 export async function WithReport({ children }: { children: (report: Report) => ReactNode }) {
-  const report = await getJson<Report>("/api/insights");
+  const report = await getNumbers<Report>("/api/insights");
   return report?.all.jobs ? children(report) : <p className={styles.note}>The numbers didn’t load just now. Wait a moment, then reload the page.</p>;
 }
 

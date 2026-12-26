@@ -1,5 +1,5 @@
-﻿import { Lock } from "lucide-react";
-import type { JobDetail } from "@/lib/jobs";
+import { Lock } from "lucide-react";
+import type { JobPremium, PublicJob } from "@/lib/jobs";
 import { tracked } from "@/lib/tracking";
 import { PremiumButton } from "./premium";
 
@@ -7,13 +7,13 @@ const SOURCES = { ycombinator: "Y Combinator", wikidata: "Wikidata" } as const;
 
 /**
  * Founders from Y Combinator or Wikidata, hand-picked hiring posts, and recruiting contacts the company published.
- * Founders are premium: without it the API sends only that there are some.
+ * Founders are premium: the page only knows that there are some, until `premium` brings them.
  */
-export function HiringContacts({ job, unlockClass }: { job: JobDetail; unlockClass?: string }) {
-  const posts = job.founderPosts ?? [];
-  const people = job.founders ?? [];
+export function HiringContacts({ job, premium, waiting, unlockClass }: { job: PublicJob; premium: JobPremium | null; waiting: boolean; unlockClass?: string }) {
+  const posts = premium?.founderPosts ?? [];
+  const people = premium?.founders ?? [];
   const contacts = job.hiringContacts ?? [];
-  const foundersLocked = job.locked?.some((field) => field === "founders" || field === "founderPosts") ?? false;
+  const foundersLocked = !people.length && !posts.length && (job.locked?.some((field) => field === "founders" || field === "founderPosts") ?? false);
   if (!people.length && !posts.length && !contacts.length && !foundersLocked) return null;
   const source = people[0];
   // Which way of reaching out, never whose: ph-no-capture keeps the address or number itself out of PostHog.
@@ -21,7 +21,7 @@ export function HiringContacts({ job, unlockClass }: { job: JobDetail; unlockCla
   return (
     <section aria-labelledby="contacts-title">
       <h3 id="contacts-title">Founders and hiring contacts</h3>
-      {foundersLocked && <PremiumButton className={unlockClass} source="founder_details"><Lock size={16} aria-hidden /> Unlock the founder details</PremiumButton>}
+      {foundersLocked && !waiting && <PremiumButton className={unlockClass} source="founder_details"><Lock size={16} aria-hidden /> Unlock the founder details</PremiumButton>}
       {people.map((person) => (
         <p key={person.name}>
           <strong>{person.name}</strong>{person.title && <> · {person.title}</>}

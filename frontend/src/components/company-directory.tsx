@@ -1,62 +1,16 @@
-import { ArrowRight, ChevronLeft, ChevronRight, Globe } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import {
   blurb, companiesApiPath, companiesHref, COMPANIES_PER_PAGE, parseCompanyFilters,
-  type CompanyFilters, type CompanyResults, type ListedCompany,
+  type CompanyFilters, type CompanyResults,
 } from "@/lib/companies";
-import { categoryLabel, companyHref, WORKPLACES } from "@/lib/jobs";
+import { readPublicOr } from "@/lib/public-api";
 import { CompanyBrowser } from "./company-browser";
-import { CompanyLogo } from "./company-logo";
+import { CompanyCard } from "./company-card";
 import { Mascot } from "./mascot";
 import styles from "./companies.module.css";
 
-const API = process.env.API_URL ?? "http://localhost:4000";
-
-async function getCompanies(filters: CompanyFilters): Promise<CompanyResults | null> {
-  try {
-    const response = await fetch(new URL(companiesApiPath(filters), API), { signal: AbortSignal.timeout(8000) });
-    if (!response.ok) throw new Error(`Companies API answered ${response.status}`);
-    return await response.json();
-  } catch (error) {
-    console.error("Could not load companies:", error);
-    return null;
-  }
-}
-
 const companyCount = (n: number) => `${n.toLocaleString("en")} ${n === 1 ? "company" : "companies"}`;
-/** "engineering, sales and design" */
-const list = (words: string[]) => words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
-const kind = (id: ListedCompany["categories"][number]) => categoryLabel(id).toLowerCase().replace(/\bai\b/, "AI");
-
-export function CompanyCard({ company }: { company: ListedCompany }) {
-  const [top] = company.categories;
-  const extra = company.categories.length - 3;
-  return (
-    <li className={styles.card} data-category={top ?? "other"}>
-      <div className={styles.cardHead}>
-        <CompanyLogo name={company.name} src={company.logo} className={styles.logo} />
-        <div className={styles.cardName}>
-          <h3><Link href={companyHref(company.slug)}>{company.name}</Link></h3>
-          <p>{company.workplaces.map((w) => WORKPLACES[w]).join(" · ")}</p>
-        </div>
-      </div>
-      {company.description
-        ? <p className={styles.blurb}>{blurb(company.description)}</p>
-        : <p className={`${styles.blurb} ${styles.derived}`}>{company.jobs ? `Hiring for ${list(company.categories.slice(0, 3).map(kind))} roles.` : "No description found yet."}</p>}
-      <ul className={styles.kinds} aria-label="Types of work">
-        {company.categories.slice(0, 3).map((id) => <li key={id} data-category={id}>{categoryLabel(id)}</li>)}
-        {extra > 0 && <li className={styles.moreKinds}>+{extra} more</li>}
-      </ul>
-      <div className={styles.cardFoot}>
-        {company.jobs
-          ? <span className={styles.count}><strong>{company.jobs.toLocaleString("en")}</strong> open {company.jobs === 1 ? "role" : "roles"}</span>
-          : <span className={styles.quiet}>No recent openings</span>}
-        {company.anywhere && <span className={styles.worldwide}><Globe size={14} aria-hidden /> Worldwide roles</span>}
-        <ArrowRight size={18} className={styles.arrow} aria-hidden />
-      </div>
-    </li>
-  );
-}
 
 function pageNumbers(current: number, pages: number) {
   const shown = [...new Set([1, pages, current - 1, current, current + 1].filter((n) => n >= 1 && n <= pages))].sort((a, b) => a - b);
@@ -87,7 +41,7 @@ function Pages({ filters, total }: { filters: CompanyFilters; total: number }) {
 export async function CompanyDirectory({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
   const filters = parseCompanyFilters((key) => params[key]);
-  const results = await getCompanies(filters);
+  const results = await readPublicOr<CompanyResults>(companiesApiPath(filters));
 
   if (!results) {
     return (
@@ -101,7 +55,7 @@ export async function CompanyDirectory({ searchParams }: { searchParams: Promise
 
   const first = (filters.page - 1) * COMPANIES_PER_PAGE;
   return (
-    <CompanyBrowser filters={filters} results={results}>
+    <CompanyBrowser filters={filters} total={results.total} all={results.all} categories={results.categories} count={results.companies.length}>
       {results.companies.length === 0 ? (
         <div className={styles.empty}>
           <Mascot mood="search" className={styles.emptyMascot} />
@@ -117,7 +71,7 @@ export async function CompanyDirectory({ searchParams }: { searchParams: Promise
               : companyCount(results.total)}
           </p>
           <ul className={styles.grid}>
-            {results.companies.map((company) => <CompanyCard key={company.slug} company={company} />)}
+            {results.companies.map((company) => <CompanyCard key={company.slug} company={{ ...company, description: company.description && blurb(company.description) }} />)}
           </ul>
           <Pages filters={filters} total={results.total} />
         </>

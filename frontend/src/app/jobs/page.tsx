@@ -1,5 +1,5 @@
-﻿import { Suspense } from "react";
-import { JobsSection } from "@/components/jobs-section";
+import { Suspense } from "react";
+import { aroundJobs, JobsSection } from "@/components/jobs-section";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
 import { JobBoardSkeleton } from "@/components/skeleton";
 import { SITE_NAME } from "@/lib/site";
@@ -24,13 +24,14 @@ export async function generateMetadata({ searchParams }: PageProps<"/jobs">): Pr
 }
 
 export default function JobsPage({ searchParams }: PageProps<"/jobs">) {
+  const around = aroundJobs();
   return (
     <>
       <SiteHeader />
       <main className={styles.jobBoard} aria-label="Job listings">
         <h1 className={styles.boardTitle}>Open Startup and Remote Jobs</h1>
         <Suspense fallback={<JobBoardSkeleton />}>
-          <JobsSection searchParams={searchParams} />
+          <JobsSection searchParams={searchParams} around={around} />
         </Suspense>
       </main>
       <SiteFooter />

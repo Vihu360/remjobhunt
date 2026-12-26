@@ -1,5 +1,5 @@
 import { absolute, SITE_DESCRIPTION, SITE_NAME } from "./site";
-import type { JobDetail } from "./jobs";
+import type { PublicJob } from "./jobs";
 import type { Post } from "./posts";
 
 /** schema.org data: https://schema.org and Google's guides at https://developers.google.com/search/docs/appearance/structured-data */
@@ -90,10 +90,10 @@ const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "
 
 /**
  * A job for Google for Jobs and other job search engines.
- * The description is what the page shows the visitor: structured data must match the visible page.
+ * The description is the part of it everyone sees: structured data must match the visible page.
  */
-export function jobPostingLd(job: JobDetail) {
-  const description = job.fullDescription ?? job.description;
+export function jobPostingLd(job: PublicJob) {
+  const { description } = job;
   const employment = job.internship ? "INTERN" : EMPLOYMENT.find(([pattern]) => job.type && pattern.test(job.type))?.[1];
   const remote = job.workplace === "remote";
   const places = [

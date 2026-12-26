@@ -1,6 +1,9 @@
+"use client";
+
+// Rendered on the server like the rest of a page. Client components so that each page's data names them, instead of
+// repeating every link in them.
 import Link from "next/link";
-import { LANDINGS } from "@/lib/landing";
-import { ROLE_LANDINGS } from "@/lib/landing-roles";
+import { PLACE_LINKS, ROLE_LINKS } from "@/lib/landing-links";
 import { SITE_NAME_PARTS } from "@/lib/site";
 import { HeaderNav } from "./header-nav";
 import styles from "./site-chrome.module.css";
@@ -46,11 +49,11 @@ export function SiteFooter() {
       {/* Every page links to each market's and type of work's page: how search engines find them and see what matters. */}
       <nav aria-label="Remote jobs by place" className={styles.places}>
         <span>Remote jobs in</span>
-        {LANDINGS.map((l) => <Link key={l.path} href={l.path} hrefLang={l.lang} lang={l.lang}>{l.label}</Link>)}
+        {PLACE_LINKS.map((l) => <Link key={l.path} href={l.path} hrefLang={l.lang} lang={l.lang}>{l.label}</Link>)}
       </nav>
       <nav aria-label="Remote jobs by type of work" className={styles.places}>
         <span>Remote jobs by type</span>
-        {ROLE_LANDINGS.map((l) => <Link key={l.path} href={l.path}>{l.label}</Link>)}
+        {ROLE_LINKS.map((l) => <Link key={l.path} href={l.path}>{l.label}</Link>)}
       </nav>
     </footer>
   );

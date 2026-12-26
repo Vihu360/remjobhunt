@@ -1,31 +1,17 @@
 import Link from "next/link";
-import type { Metadata } from "next";
 import { cache, type ReactNode } from "react";
-import { apiFetch } from "@/lib/api";
 import { countryInText, listed, number, share } from "@/lib/insights";
 import { filtersToHref } from "@/lib/jobs";
-import { placeHref, type CityCount, type CityDetail, type CountryDetail, type CountryPlace, type Places } from "@/lib/places";
-import { SITE_NAME } from "@/lib/site";
+import { placeHref, type CityCount, type CityDetail, type CountryDetail, type CountryPlace } from "@/lib/places";
+import { readPublic } from "@/lib/public-api";
 import { breadcrumbLd } from "@/lib/structured-data";
-import { CompanyLogo } from "./company-logo";
 import { JsonLd } from "./json-ld";
 import type { PlaceLink } from "./place-finder";
 import { SiteFooter, SiteHeader } from "./site-header";
 import info from "./info-page.module.css";
-import styles from "./places.module.css";
 
-/** Null for a place without jobs; throws when the API can't be reached. */
-async function read<T>(path: string): Promise<T | null> {
-  const response = await apiFetch(path);
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`${path} answered ${response.status}`);
-  return response.json();
-}
-export const getPlaces = cache(() => read<Places>("/api/places").then((places) => places!));
-export const getCountry = cache((slug: string) => read<CountryDetail>(`/api/places/${encodeURIComponent(slug)}`));
-export const getCity = cache((country: string, city: string) => read<CityDetail>(`/api/places/${encodeURIComponent(country)}/${encodeURIComponent(city)}`));
-
-export const NOT_FOUND: Metadata = { title: `No jobs there right now · ${SITE_NAME}`, robots: { index: false } };
+/** Null for a city without jobs; throws when the API can't be reached. */
+export const getCity = cache((country: string, city: string) => readPublic<CityDetail>(`/api/places/${encodeURIComponent(country)}/${encodeURIComponent(city)}`));
 
 export const PlaceShell = ({ children }: { children: ReactNode }) => (
   <>
@@ -70,25 +56,6 @@ export function placeFacts(place: CountryDetail | CityDetail, where: string) {
     categories.length > 2 ? `Most are in ${listed(categories.slice(0, 3).map((c) => kind(c.label)))}.` : "",
     hiring.length > 2 ? `${listed(hiring.slice(0, 3).map((c) => c.name))} have the most openings.` : "",
   ].filter(Boolean).join(" ");
-}
-
-export function HiringCompanies({ place, where, jobsHref }: { place: CountryDetail | CityDetail; where: string; jobsHref: string }) {
-  return (
-    <section>
-      <h2>Companies hiring in {where}</h2>
-      <p>{place.companies > place.hiring.length ? `The ${place.hiring.length} with the most open jobs there, out of ${number(place.companies)}.` : "Those with the most open jobs there come first."}</p>
-      <ul className={styles.companies}>
-        {place.hiring.map((c) => (
-          <li key={c.slug}>
-            <Link href={`${jobsHref}&company=${encodeURIComponent(c.slug)}`} prefetch={false}>
-              <CompanyLogo name={c.name} src={c.logo} className={styles.logo} />
-              <span><strong>{c.name}</strong><small>{number(c.jobs)} open {c.jobs === 1 ? "job" : "jobs"}</small></span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
 }
 
 export const cityFilter = (code: string, slug: string) => filtersToHref({ city: `${code}-${slug}` });
