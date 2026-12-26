@@ -17,6 +17,7 @@
 .popular a { text-underline-offset: 4px; }
 .ticks { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; margin: 24px 0 26px; font-size: 15px; font-weight: 550; }
 .ticks li { display: flex; align-items: center; gap: 7px; }
+.ticks span { text-decoration: underline; text-decoration-color: #3f7a3a; text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
 .ticks svg { color: #3f7a3a; }
 /* The lake, with the job window standing in it and Remi's family looking over the top. */
 .stage { position: relative; isolation: isolate; width: min(1320px, calc(100% - 40px)); margin: 34px auto 0; padding: 150px clamp(14px, 4vw, 64px) clamp(14px, 4vw, 56px); overflow: hidden; border-radius: 28px; background: #173329; scroll-margin-top: calc(var(--header-height) + 16px); }
