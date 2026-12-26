@@ -34,7 +34,8 @@
   .chips button { flex: none; }
 }
 
-.results[aria-busy="true"] { opacity: .55; transition: opacity .2s; }
+/* Where another page of the list starts, below the header that stays in view. */
+.results { scroll-margin-top: calc(var(--header-height) + 16px); }
 .showing { margin: 14px 0 16px; color: var(--ink-soft); font-size: 15px; }
 
 .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }

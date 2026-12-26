@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { track } from "@/lib/analytics";
 import { companiesHref, COMPANY_SORTS, type CompanyFilters, type CompanyResults, type CompanySort } from "@/lib/companies";
-import { startProgress } from "@/lib/progress";
+import { startProgress, useListLoading } from "@/lib/progress";
 import { FilterSelect } from "./filter-select";
+import { CompanyCardsSkeleton } from "./skeleton";
 import styles from "./companies.module.css";
 
 /** Types of work shown as chips before "more". */
@@ -16,6 +17,7 @@ const CHIPS = 8;
 export function CompanyBrowser({ filters, results, children }: { filters: CompanyFilters; results: CompanyResults; children: React.ReactNode }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [list, loading] = useListLoading<HTMLDivElement>(companiesHref(filters));
   const [shown, setShown] = useOptimistic(filters);
   const [allKinds, setAllKinds] = useState(false);
   const search = useRef<HTMLInputElement>(null);
@@ -99,7 +101,7 @@ export function CompanyBrowser({ filters, results, children }: { filters: Compan
         )}
       </div>
 
-      <div aria-busy={pending} className={styles.results}>{children}</div>
+      <div ref={list} className={styles.results}>{loading || pending ? <CompanyCardsSkeleton count={results.companies.length || 9} /> : children}</div>
     </>
   );
 }

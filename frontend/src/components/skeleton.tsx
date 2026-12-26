@@ -92,6 +92,42 @@ export function JobBoardSkeleton() {
   );
 }
 
+function CompanyCards({ count }: { count: number }) {
+  return (
+    <>
+      <Bone width={160} style={{ margin: "18px 0 20px" }} />
+      <ul className={companies.grid}>
+        {Array.from({ length: count }, (_, i) => (
+          <li key={i} className={`${companies.card} ${styles.card}`} data-category={TINTS[i % TINTS.length]}>
+            <div className={companies.cardHead}>
+              <span className={styles.mark} style={{ width: 52, height: 52, borderRadius: 13 }} />
+              <div className={styles.lines} style={{ flex: 1 }}>
+                <Bone className={styles.title} width={`${[60, 45, 70][i % 3]}%`} />
+                <Bone width={90} />
+              </div>
+            </div>
+            <div className={styles.lines}>
+              <Bone width="100%" /><Bone width="92%" /><Bone width={`${[55, 70, 40][i % 3]}%`} />
+            </div>
+            <div className={styles.row}><Bone className={styles.pill} width={90} /><Bone className={styles.pill} width={70} /></div>
+            <div className={companies.cardFoot}><Bone width={110} /><span className={styles.spacer} /><Bone width={18} /></div>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** Another page of the company directory. */
+export function CompanyCardsSkeleton({ count }: { count: number }) {
+  return (
+    <div role="status">
+      <Status label="Loading companies" />
+      <div aria-hidden="true" className={styles.root}><CompanyCards count={count} /></div>
+    </div>
+  );
+}
+
 /** The company directory: search and sort, a row of chips, then company cards. */
 export function CompanyDirectorySkeleton() {
   return (
@@ -105,25 +141,7 @@ export function CompanyDirectorySkeleton() {
         <div className={companies.chips}>
           {[130, 170, 120, 150, 110, 160, 140].map((w, i) => <Bone key={i} className={styles.pill} width={w} style={{ height: 38 }} />)}
         </div>
-        <Bone width={160} style={{ margin: "18px 0 20px" }} />
-        <ul className={companies.grid}>
-          {Array.from({ length: 9 }, (_, i) => (
-            <li key={i} className={`${companies.card} ${styles.card}`} data-category={TINTS[i % TINTS.length]}>
-              <div className={companies.cardHead}>
-                <span className={styles.mark} style={{ width: 52, height: 52, borderRadius: 13 }} />
-                <div className={styles.lines} style={{ flex: 1 }}>
-                  <Bone className={styles.title} width={`${[60, 45, 70][i % 3]}%`} />
-                  <Bone width={90} />
-                </div>
-              </div>
-              <div className={styles.lines}>
-                <Bone width="100%" /><Bone width="92%" /><Bone width={`${[55, 70, 40][i % 3]}%`} />
-              </div>
-              <div className={styles.row}><Bone className={styles.pill} width={90} /><Bone className={styles.pill} width={70} /></div>
-              <div className={companies.cardFoot}><Bone width={110} /><span className={styles.spacer} /><Bone width={18} /></div>
-            </li>
-          ))}
-        </ul>
+        <CompanyCards count={9} />
       </div>
     </div>
   );

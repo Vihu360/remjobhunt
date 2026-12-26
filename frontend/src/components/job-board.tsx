@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { CompanyLogo } from "./company-logo";
-import { startProgress } from "@/lib/progress";
+import { startProgress, useListLoading } from "@/lib/progress";
 import { rememberJobsList } from "./back-to-jobs";
 import { FilterSelect } from "./filter-select";
 import { useSavedJobs } from "./premium";
@@ -19,6 +19,7 @@ import { jobProps, tracked } from "@/lib/tracking";
 import type { AdSpace } from "@/lib/ads";
 import { AdSlots } from "./ad-slots";
 import { Mascot } from "./mascot";
+import { JobCardsSkeleton } from "./skeleton";
 import { formatHour, teamHoursInDay, useNow, WORKDAY } from "@/lib/time";
 import styles from "./job-board.module.css";
 
@@ -140,6 +141,7 @@ export function JobBoard({ results, filters, countries, ads }: { results: JobRes
 
   // The list as it is now, for the job page's back link.
   const listHref = filtersToHref(filters);
+  const [list, loading] = useListLoading<HTMLDivElement>(listHref);
   useEffect(() => rememberJobsList(listHref), [listHref]);
 
   const lastSearch = useRef(filters.q);
@@ -304,16 +306,18 @@ export function JobBoard({ results, filters, countries, ads }: { results: JobRes
           </div>
           {ads && <AdSlots space={ads} />}
 
-          <section key={filtersToHref(filters)} aria-label="Job results">
-            <JobList results={results} filters={filters} navigating={navigating} />
-          </section>
+          <div ref={list} className={styles.listStart}>
+            <section key={listHref} aria-label="Job results">
+              <JobList results={results} filters={filters} loading={loading || navigating} />
+            </section>
+          </div>
         </div>
       </div>
     </>
   );
 }
 
-export function JobList({ results, filters, navigating = false, preview = false }: { results: JobResults; filters: JobFilters; navigating?: boolean; preview?: boolean }) {
+export function JobList({ results, filters, loading = false, preview = false }: { results: JobResults; filters: JobFilters; loading?: boolean; preview?: boolean }) {
   const device = useZone();
   const zone = device && (ALIASES[device] ?? device);
   const now = useNow();
@@ -325,7 +329,7 @@ export function JobList({ results, filters, navigating = false, preview = false 
 
   return (
     <>
-      {jobs.length === 0 ? (
+      {loading ? <JobCardsSkeleton count={jobs.length || 6} /> : jobs.length === 0 ? (
         <div className={styles.empty}>
           <Mascot mood="search" className={styles.emptyMascot} />
           <h3>No jobs match that yet</h3>
@@ -342,7 +346,7 @@ export function JobList({ results, filters, navigating = false, preview = false 
           )}
         </div>
       ) : (
-        <ul className={styles.grid} data-preview={preview} aria-busy={navigating}>
+        <ul className={styles.grid} data-preview={preview}>
           {jobs.map((job, i) => (
             <li key={job.id} className={styles.card} data-category={job.category}>
               <div className={styles.cardTop}>
@@ -383,7 +387,7 @@ export function JobList({ results, filters, navigating = false, preview = false 
       )}
 
       {!preview && <div className={styles.more}>
-        {jobs.length > 0 && (
+        {jobs.length > 0 && !loading && (
           <p>Showing {(first + 1).toLocaleString("en")}–{(first + jobs.length).toLocaleString("en")} of {plural(results.matching, "job")}</p>
         )}
         {pages > 1 && <Pagination filters={filters} pages={pages} />}
@@ -410,13 +414,13 @@ function Pagination({ filters, pages }: { filters: JobFilters; pages: number }) 
   return (
     <nav className={styles.pagination} aria-label="Job pages">
       {current > 1
-        ? <Link href={href(current - 1)} aria-label="Previous page"><ChevronLeft size={18} aria-hidden /></Link>
+        ? <Link href={href(current - 1)} scroll={false} aria-label="Previous page"><ChevronLeft size={18} aria-hidden /></Link>
         : <span aria-hidden="true"><ChevronLeft size={18} /></span>}
       {pageNumbers(current, pages).map((n, i) => n === "gap"
         ? <span key={`gap${i}`} aria-hidden="true">…</span>
-        : <Link key={n} href={href(n)} aria-current={n === filters.page ? "page" : undefined} aria-label={`Page ${n}`}>{n}</Link>)}
+        : <Link key={n} href={href(n)} scroll={false} aria-current={n === filters.page ? "page" : undefined} aria-label={`Page ${n}`}>{n}</Link>)}
       {current < pages
-        ? <Link href={href(current + 1)} aria-label="Next page"><ChevronRight size={18} aria-hidden /></Link>
+        ? <Link href={href(current + 1)} scroll={false} aria-label="Next page"><ChevronRight size={18} aria-hidden /></Link>
         : <span aria-hidden="true"><ChevronRight size={18} /></span>}
     </nav>
   );

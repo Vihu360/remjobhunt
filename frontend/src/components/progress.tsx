@@ -2,11 +2,8 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { onProgress, startProgress } from "@/lib/progress";
+import { GIVE_UP_MS, onProgress, startProgress } from "@/lib/progress";
 import styles from "./progress.module.css";
-
-/** Longer than any page takes: a bar still there by then belongs to a page that never came. */
-const GIVE_UP_MS = 30_000;
 
 /** The page a click leads to in this tab, or null when it opens elsewhere or isn't a page. */
 function pageClicked(event: MouseEvent) {
@@ -21,6 +18,8 @@ export function Progress() {
   const address = `${usePathname()}?${useSearchParams()}`;
   // The address it started from: once that changes, the new page is showing.
   const [from, setFrom] = useState<string | null>(null);
+  // Forgotten then, or coming back to that address later would look like loading.
+  if (from !== null && from !== address) setFrom(null);
 
   useEffect(() => onProgress((loading) => setFrom(loading ? address : null)), [address]);
 

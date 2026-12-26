@@ -75,11 +75,11 @@ function Pages({ filters, total }: { filters: CompanyFilters; total: number }) {
   const href = (page: number) => companiesHref({ ...filters, page });
   return (
     <nav className={styles.pagination} aria-label="Company pages">
-      {current > 1 ? <Link href={href(current - 1)} aria-label="Previous page"><ChevronLeft size={18} aria-hidden /></Link> : <span aria-hidden="true"><ChevronLeft size={18} /></span>}
+      {current > 1 ? <Link href={href(current - 1)} scroll={false} aria-label="Previous page"><ChevronLeft size={18} aria-hidden /></Link> : <span aria-hidden="true"><ChevronLeft size={18} /></span>}
       {pageNumbers(current, pages).map((n, i) => n === "gap"
         ? <span key={`gap${i}`} aria-hidden="true">…</span>
-        : <Link key={n} href={href(n)} aria-current={n === current ? "page" : undefined} aria-label={`Page ${n}`}>{n}</Link>)}
-      {current < pages ? <Link href={href(current + 1)} aria-label="Next page"><ChevronRight size={18} aria-hidden /></Link> : <span aria-hidden="true"><ChevronRight size={18} /></span>}
+        : <Link key={n} href={href(n)} scroll={false} aria-current={n === current ? "page" : undefined} aria-label={`Page ${n}`}>{n}</Link>)}
+      {current < pages ? <Link href={href(current + 1)} scroll={false} aria-label="Next page"><ChevronRight size={18} aria-hidden /></Link> : <span aria-hidden="true"><ChevronRight size={18} /></span>}
     </nav>
   );
 }
