@@ -13,8 +13,8 @@ import styles from "./companies.module.css";
 /** Types of work shown as chips before "more". */
 const CHIPS = 8;
 
-/** Search, type of work and sort for the company directory. The cards are passed in, rendered on the server. */
-export function CompanyBrowser({ filters, total, all, categories, count, children }: Pick<CompanyResults, "total" | "all" | "categories"> & { filters: CompanyFilters; /** Cards on this page. */ count: number; children: React.ReactNode }) {
+/** Search, type of work and sort for the company directory. The cards are passed in. */
+export function CompanyBrowser({ filters, total, all, categories, count, waiting, children }: Pick<CompanyResults, "total" | "all" | "categories"> & { filters: CompanyFilters; /** Cards on this page. */ count: number; /** The cards for these filters are on their way. */ waiting: boolean; children: React.ReactNode }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [list, loading] = useListLoading<HTMLDivElement>(companiesHref(filters));
@@ -100,7 +100,7 @@ export function CompanyBrowser({ filters, total, all, categories, count, childre
         )}
       </div>
 
-      <div ref={list} className={styles.results}>{loading || pending ? <CompanyCardsSkeleton count={count || 9} /> : children}</div>
+      <div ref={list} className={styles.results}>{loading || pending || waiting ? <CompanyCardsSkeleton count={count || 9} /> : children}</div>
     </>
   );
 }

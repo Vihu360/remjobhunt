@@ -22,7 +22,7 @@ const TITLES: Record<View, string> = {
 const FEATURES = [
   { icon: FileText, name: "Full job descriptions", about: "Read everything the company wrote, not just the opening." },
   { icon: ExternalLink, name: "The apply link on every job", about: "Go straight to the application on the employer’s own site." },
-  { icon: Globe, name: "Company links", about: "Open the company’s website and careers page, where we have them." },
+  { icon: Globe, name: "Every company", about: "Search them all, see each one’s open roles, and open its website and careers page." },
   { icon: UsersRound, name: "Founder details", about: "See who founded the company, with their LinkedIn and X, where we’ve found them." },
   { icon: Bookmark, name: "Saved jobs", about: "Bookmark any job and come back to it on every device you use." },
 ];
@@ -186,8 +186,8 @@ export function PremiumModal({ view, setView, picked, setPicked, me, onChange }:
           {at === "account" && !editing && me && (
             <>
               <DialogDescription className={styles.intro}>
-                {!me.premium ? "You’re on the free plan. Premium opens full descriptions, apply links, company links, founder details and saved jobs."
-                  : !subscription ? "Full descriptions, apply links, company links, founder details and saved jobs are all open."
+                {!me.premium ? "You’re on the free plan. Premium opens full descriptions, apply links, company pages, founder details and saved jobs."
+                  : !subscription ? "Full descriptions, apply links, company pages, founder details and saved jobs are all open."
                   : subscription.renews ? `Your ${me.plans.find((p) => p.id === subscription.plan)?.label ?? ""} plan renews on ${date.format(new Date(subscription.periodEndsAt))}.`
                   : `Your plan won’t renew. You have premium until ${date.format(new Date(subscription.periodEndsAt))}.`}
               </DialogDescription>
@@ -274,7 +274,7 @@ export function PremiumModal({ view, setView, picked, setPicked, me, onChange }:
           )}
           {view === "done" && (
             <>
-              <DialogDescription className={styles.intro}>Full descriptions, apply links, company links and founder details are open on every job now, and you can save jobs.</DialogDescription>
+              <DialogDescription className={styles.intro}>Full descriptions, apply links, company pages and founder details are open on every job now, and you can save jobs.</DialogDescription>
               {/* Bought on the pricing page, there are no jobs behind this. */}
               {location.pathname === "/pricing" ? <Link href="/jobs" className={`button ${styles.primary}`} onClick={() => show(null)}>See the jobs</Link>
                 : <button type="button" className={`button ${styles.primary}`} onClick={() => show(null)}>Back to the jobs</button>}

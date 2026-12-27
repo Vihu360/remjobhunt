@@ -27,17 +27,15 @@ export interface CompanyResults {
   companies: ListedCompany[];
 }
 
+/** A company, as the API answers someone with premium. */
 export interface CompanyDetail {
   slug: string;
   name: string;
   logo: string | null;
   /** What the company says it does, one paragraph (or "• item") a line. Empty when none was found. */
   description: string[];
-  /** Premium, like careersUrl: null without it. */
   website: string | null;
   careersUrl: string | null;
-  /** Premium fields the API held back from this visitor. */
-  locked?: ("website" | "careersUrl")[];
   jobs: number;
   /** Jobs open to people anywhere. */
   anywhere: number;
@@ -51,17 +49,8 @@ export interface CompanyDetail {
   countries: { code: string; count: number }[];
 }
 
-/** What premium adds to a company, as the API answers someone who has it. */
-export type CompanyPremium = Pick<CompanyDetail, "website" | "careersUrl">;
-
-const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
-
-/** A company as its page has it for everyone. Field by field, so one added to the API later isn't sent until it's listed here. */
-export const toPublicCompany = (c: CompanyDetail) => ({
-  slug: c.slug, name: c.name, logo: c.logo, description: c.description, locked: c.locked, jobs: c.jobs, anywhere: c.anywhere, paid: c.paid, usdPay: c.usdPay,
-  categories: c.categories, workplaces: c.workplaces, countries: c.countries.map(({ code, count }) => ({ code, count, name: countryNames.of(code) ?? code })),
-});
-export type PublicCompany = ReturnType<typeof toPublicCompany>;
+/** What everyone sees of a company. */
+export type CompanyStub = Pick<CompanyDetail, "slug" | "name" | "logo" | "jobs">;
 
 export const money = (n: number) => `$${Math.round(n / 1000)}K`;
 export const roles = (n: number) => `${n.toLocaleString("en")} open ${n === 1 ? "role" : "roles"}`;
@@ -70,7 +59,9 @@ export const COMPANY_SORTS = { jobs: "Most open roles", newest: "Recently hiring
 export type CompanySort = keyof typeof COMPANY_SORTS;
 
 /** Companies on one page of the directory. */
-export const COMPANIES_PER_PAGE = 48;
+export const COMPANIES_PER_PAGE = 24;
+/** The last page of a search the API gives. */
+export const LAST_COMPANY_PAGE = 20;
 
 export interface CompanyFilters {
   q: string;
@@ -89,7 +80,7 @@ export function parseCompanyFilters(get: (key: string) => string | string[] | nu
     q: one("q").slice(0, 100),
     category: CATEGORIES.find((c) => c.id === one("category"))?.id ?? "",
     sort: one("sort") in COMPANY_SORTS ? (one("sort") as CompanySort) : "jobs",
-    page: Number.isInteger(page) && page >= 1 && page <= 2000 ? page : 1,
+    page: Number.isInteger(page) && page >= 1 && page <= LAST_COMPANY_PAGE ? page : 1,
   };
 }
 

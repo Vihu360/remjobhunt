@@ -20,7 +20,8 @@ const COMPARED: { what: string; free: boolean | string; premium: boolean | strin
   { what: "Where each job hires, and the experience it asks for", free: true, premium: true },
   { what: "Job descriptions", free: "The opening", premium: "In full" },
   { what: "The apply link on every job", free: false, premium: true },
-  { what: "Company website and careers page, where we have them", free: false, premium: true },
+  { what: "The list of companies, and who’s hiring in each country and city", free: false, premium: true },
+  { what: "Every open role at a company, with its website and careers page where we have them", free: false, premium: true },
   { what: "Founders, with their LinkedIn and X, where we’ve found them", free: false, premium: true },
   { what: "Saved jobs, on every device you use", free: false, premium: true },
 ];

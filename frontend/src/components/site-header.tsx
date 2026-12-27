@@ -33,7 +33,7 @@ export function SiteHeader() {
 export function SiteFooter() {
   return (
     <footer className={styles.footer}>
-      <p>© 2026 <SiteName /></p>
+      <p>© 2026 <SiteName />. Copying our data is prohibited.</p>
       <nav aria-label="Footer">
         <Link href="/jobs">Find jobs</Link>
         <Link href="/places">Jobs by place</Link>
@@ -43,6 +43,7 @@ export function SiteFooter() {
         <Link href="/blogs">Blog</Link>
         <Link href="/pricing">Pricing</Link>
         <Link href="/about">About</Link>
+        <Link href="/terms">Terms</Link>
         <Link href="/saved">Saved jobs</Link>
         <Link href="/#alerts">Job alerts</Link>
         <Link href="/#hire">Post a job</Link>

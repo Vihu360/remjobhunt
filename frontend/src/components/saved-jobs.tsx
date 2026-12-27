@@ -67,7 +67,7 @@ export function SavedJobs() {
   }
   const open = list.filter((job) => job.open);
   const gone = list.filter((job) => !job.open);
-  const results: JobResults = { updatedAt: null, companies: 0, total: open.length, categories: [], matching: open.length, jobs: open, nextCursor: null };
+  const results: JobResults = { updatedAt: null, companies: 0, total: open.length, categories: [], matching: open.length, jobs: open };
 
   return (
     <>

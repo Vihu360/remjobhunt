@@ -10,7 +10,7 @@ import { rememberJobsList } from "./back-to-jobs";
 import { FilterSelect } from "./filter-select";
 import { useSavedJobs } from "./premium";
 import {
-  ago, companyHref, EXPERIENCE, EXPERIENCE_STEPS, filtersToHref, formatCity, formatExperience, formatPay, jobHref, KINDS, PAGE_SIZE, plural, POSTED, SORTS, WORKPLACES,
+  ago, EXPERIENCE, EXPERIENCE_STEPS, filtersToHref, formatCity, formatExperience, formatPay, jobHref, KINDS, LAST_PAGE, PAGE_SIZE, plural, POSTED, SORTS, WORKPLACES,
   type Country, type JobCard, type JobListing, type Workplace, type JobFilters,
 } from "@/lib/jobs";
 import { setZone, useZone } from "@/lib/stored";
@@ -170,8 +170,8 @@ export function JobBoard({ results, filters, countries, ads }: { results: JobLis
     if (!changed.current) return;
     const settled = setTimeout(() => {
       changed.current = false;
-      const { q, company, city, category, country, anywhere, posted, workplace, kind, experience, sort } = filters;
-      track("jobs_filtered", { query: q, company, city, category, country, anywhere, posted, workplace, kind, experience, sort, results: results.matching });
+      const { q, city, category, country, anywhere, posted, workplace, kind, experience, sort } = filters;
+      track("jobs_filtered", { query: q, city, category, country, anywhere, posted, workplace, kind, experience, sort, results: results.matching });
     }, 1500);
     return () => clearTimeout(settled);
   }, [filters, results.matching]);
@@ -193,22 +193,13 @@ export function JobBoard({ results, filters, countries, ads }: { results: JobLis
   const hasHours = results.jobs.some((job) => job.coreHours && job.teamZone);
   const zoneOptions = zone && !ZONES.some(([id]) => id === zone) ? [[zone, zoneName(zone)], ...ZONES] : ZONES;
   // How many filters are on, for the Filters button on small screens.
-  const activeCount = [filters.company, filters.city, filters.category, filters.q, filters.country.length, filters.posted,
+  const activeCount = [filters.city, filters.category, filters.q, filters.country.length, filters.posted,
     filters.workplace.length, filters.anywhere, filters.kind, filters.experience.length].filter(Boolean).length;
-  // "Clear filters" undoes what this panel sets. The search words, sort order, company and city have their own controls.
+  // "Clear filters" undoes what this panel sets. The search words, sort order and city have their own controls.
   const panelOn = Boolean(shown.posted || shown.workplace.length || shown.kind || shown.experience.length || shown.category || shown.country.length || shown.anywhere);
   const clearFilters = () => update({ posted: "", workplace: [], kind: "", experience: [], category: "", country: [], anywhere: false });
   return (
     <>
-      {filters.company && (
-        // Jobs at one company, as its page links here: its name, a way back to it, and a way out to every company.
-        <p className={styles.companyFilter}>
-          <span>Jobs at <Link href={companyHref(filters.company)}>{results.jobs[0]?.company ?? "this company"}</Link></span>
-          <Link href={filtersToHref({ ...filters, company: "", page: 1 })} scroll={false} aria-label="Show jobs at every company">
-            <X size={16} aria-hidden /> All companies
-          </Link>
-        </p>
-      )}
       {filters.city && (
         <p className={styles.companyFilter}>
           <span>{cityFilterLabel(filters.city)}</span>
@@ -342,7 +333,7 @@ export function JobList({ results, filters, loading = false, preview = false }: 
   const saved = useSavedJobs();
   // One page: the jobs the API gave, all at once.
   const jobs = results.jobs;
-  const pages = Math.max(1, Math.ceil(results.matching / PAGE_SIZE));
+  const pages = Math.min(LAST_PAGE, Math.max(1, Math.ceil(results.matching / PAGE_SIZE)));
   const first = (filters.page - 1) * PAGE_SIZE;
 
   return (
@@ -408,6 +399,7 @@ export function JobList({ results, filters, loading = false, preview = false }: 
           <p>Showing {(first + 1).toLocaleString("en")}–{(first + jobs.length).toLocaleString("en")} of {plural(results.matching, "job")}</p>
         )}
         {pages > 1 && <Pagination filters={filters} pages={pages} />}
+        {filters.page === LAST_PAGE && results.matching > LAST_PAGE * PAGE_SIZE && <p>That’s as far as a search goes. Add a filter or a word to see other jobs.</p>}
       </div>}
     </>
   );

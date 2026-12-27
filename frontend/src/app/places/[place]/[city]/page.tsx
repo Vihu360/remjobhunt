@@ -38,7 +38,7 @@ async function City({ params }: { params: Params }) {
       <h1>Jobs in {city.name}</h1>
       <p className={info.lead}>{placeFacts(city, `${city.name}, ${country.name}`)}</p>
       <div className={styles.actions}><Link className="button" href={jobsHref}>See {city.jobs === 1 ? "the job" : `all ${number(city.jobs)} jobs`} in {city.name}</Link></div>
-      <HiringCompanies place={{ companies: city.companies, hiring: city.hiring }} where={city.name} jobsHref={jobsHref} />
+      <HiringCompanies companies={city.companies} where={city.name} path={`/api/places/${encodeURIComponent(city.country.slug)}/${encodeURIComponent(city.slug)}`} />
       {others.length > 0 && (
         <nav className={info.links} aria-label={`Other cities in ${country.name}`}>
           {others.map((c) => <Link key={c.slug} href={placeHref(country.slug, c.slug)} prefetch={false}>{c.name}</Link>)}

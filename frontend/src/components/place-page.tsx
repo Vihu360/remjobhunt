@@ -49,12 +49,11 @@ const kind = (label: string) => label.toLowerCase().replace(/\bai\b/, "AI").repl
 
 /** The place's hiring in a few sentences, for a visitor or an answer engine. */
 export function placeFacts(place: CountryDetail | CityDetail, where: string) {
-  const { jobs, companies, remote, categories, hiring, days } = place;
+  const { jobs, companies, remote, categories, days } = place;
   return [
     `${number(companies)} ${companies === 1 ? "company is" : "companies are"} hiring in ${where} right now, with ${number(jobs)} open ${jobs === 1 ? "job" : "jobs"} posted in the last ${days} days.`,
     remote ? `${share(remote, jobs)} of the jobs are remote.`.replace(/^under/, "Under") : "",
     categories.length > 2 ? `Most are in ${listed(categories.slice(0, 3).map((c) => kind(c.label)))}.` : "",
-    hiring.length > 2 ? `${listed(hiring.slice(0, 3).map((c) => c.name))} have the most openings.` : "",
   ].filter(Boolean).join(" ");
 }
 

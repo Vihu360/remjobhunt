@@ -1,16 +1,17 @@
 import { ALL_LANDINGS } from "./landing";
+import { COPYING_BANNED } from "./copying";
 import { postPath, POSTS } from "./posts";
+import { siteKey } from "./public-api";
 import { absolute } from "./site";
 
 const API = process.env.API_URL ?? "http://localhost:4000";
 
 export interface SitemapSummary {
   jobFiles: number;
-  companies: { slug: string; lastModified: string }[];
 }
 
 export async function api<T>(path: string): Promise<T> {
-  const response = await fetch(new URL(path, API), { signal: AbortSignal.timeout(30_000) });
+  const response = await fetch(new URL(path, API), { signal: AbortSignal.timeout(30_000), headers: siteKey() });
   if (!response.ok) throw new Error(`${path} answered ${response.status}`);
   return response.json();
 }
@@ -25,6 +26,7 @@ export const PAGES: { path: string; priority: number }[] = [
   { path: "/remote-work-report", priority: 0.8 },
   { path: "/pricing", priority: 0.6 },
   { path: "/about", priority: 0.5 },
+  { path: "/terms", priority: 0.3 },
   { path: "/blogs", priority: 0.6 },
   ...POSTS.map((post) => ({ path: postPath(post), priority: 0.8 })),
   ...ALL_LANDINGS.map((l) => ({ path: l.path, priority: 0.9 })),
@@ -43,8 +45,9 @@ export function sitemapIndex(paths: string[]) {
   return xml(`<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</sitemapindex>`);
 }
 
+/** Every sitemap opens with the ban on copying. */
 function xml(text: string) {
-  return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n${text}`, {
+  return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<!--\n${COPYING_BANNED.map(escapeXml).join("\n")}\n-->\n${text}`, {
     headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" },
   });
 }

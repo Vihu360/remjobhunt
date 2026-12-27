@@ -84,7 +84,7 @@ function Country({ places, country }: { places: Places; country: CountryDetail }
           { id: "cities", title: "By city", note: "Cities where at least five companies are hiring.", links: cityLinks(cities, [country], false) },
         ]} />
       )}
-      <HiringCompanies place={{ companies: country.companies, hiring: country.hiring }} where={where} jobsHref={filtersToHref({ country: [code] })} />
+      <HiringCompanies companies={country.companies} where={where} path={`/api/places/${encodeURIComponent(slug)}`} />
     </>
   );
 }

@@ -14,7 +14,7 @@ export async function isPremium(req: Request, account?: Account | null): Promise
 }
 
 /** Fields of the API's answers that only premium gets, wherever they appear. Add a name to make it premium. */
-export const PREMIUM_FIELDS: ReadonlySet<string> = new Set(["applyUrl", "fullDescription", "founders", "founderPosts", "website", "careersUrl"]);
+export const PREMIUM_FIELDS: ReadonlySet<string> = new Set(["applyUrl", "fullDescription", "founders", "founderPosts", "website", "careersUrl", "companyRoles", "hiring"]);
 
 /** Web addresses written into a description lead to the same places, so free text goes out without them. */
 const withoutLinks = (text: string) => text.replace(/(?:https?:\/\/|www\.)[^\s<>"')\]]*[^\s<>"')\].,;:!?…]/gi, "(link in premium)");

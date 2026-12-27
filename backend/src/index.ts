@@ -23,8 +23,9 @@ import { findJobs } from "./job-address.ts";
 import { logoRoutes } from "./company-logo.ts";
 import { insight, report } from "./insights.ts";
 import { perVisitor } from "./limits.ts";
+import { mayReadCompanies, readGate, throughSite } from "./access.ts";
 import { cityPlace, countryPlace, places } from "./places.ts";
-import { premiumGate } from "./premium.ts";
+import { isPremium, premiumGate } from "./premium.ts";
 import { addSubscriber } from "./subscribers.ts";
 
 const PORT = Number(process.env.PORT ?? 4000);
@@ -36,6 +37,8 @@ const COUNTRY_CODES = new Set(COUNTRIES.map((c) => c.code));
 const app = express();
 app.disable("x-powered-by");
 app.use(webhookRoute);
+// Everything else comes through the site.
+app.use(throughSite);
 app.use(adFormRoutes);
 app.use(express.json({ limit: "10kb" }));
 // The same for everyone, so before the gate, which tells browsers and the network not to keep an answer.
@@ -44,6 +47,8 @@ app.use(logoRoutes);
 app.use(premiumGate);
 app.use(accountRoutes);
 app.use(adRoutes);
+// Before the routes below: jobs and companies aren't given out in bulk.
+app.use(readGate);
 
 const flag = z.enum(["1", "true", "0", "false"]).transform((v) => v === "1" || v === "true");
 
@@ -72,17 +77,17 @@ const jobQuery = z.object({
     .pipe(z.array(z.enum(Object.keys(EXPERIENCE) as [Experience, ...Experience[]])).max(5)).optional(),
   sort: z.enum(["newest", "pay"]).default("newest"),
   limit: z.coerce.number().int().min(1).max(100).default(30),
-  cursor: z.string().max(200).optional(),
-  /** Rows to skip, for numbered pages. Ignored with a cursor. */
-  offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
+  /** Rows to skip, for numbered pages. Nobody pages past the first 500 jobs of a search: filters narrow it instead. */
+  offset: z.coerce.number().int().min(0).max(475).optional(),
 });
 
 const companyQuery = z.object({
   q: z.string().trim().max(100).optional(),
   category: z.enum(CATEGORIES.map((c) => c.id)).optional(),
   sort: z.enum(COMPANY_SORTS).default("jobs"),
-  limit: z.coerce.number().int().min(1).max(100).default(48),
-  offset: z.coerce.number().int().min(0).max(100_000).default(0),
+  limit: z.coerce.number().int().min(1).max(24).default(24),
+  /** As with jobs, a search shows its first 20 pages. */
+  offset: z.coerce.number().int().min(0).max(456).default(0),
 });
 
 const subscription = z.object({
@@ -95,17 +100,15 @@ app.get("/api/health", async (_req, res) => {
   res.json({ ok: true });
 });
 
-/**
- * Open jobs, one page at a time. Start a numbered page with `offset`; pass the response's
- * nextCursor back as `cursor` for the rows after it, with the same filters and sort; it is null on the last page.
- */
+/** Open jobs, one page at a time: `offset` starts a numbered page. One company's jobs are premium. */
 app.get("/api/jobs", async (req, res) => {
   const query = jobQuery.safeParse(req.query);
   if (!query.success) {
     res.status(400).json({ error: "Invalid filters.", issues: query.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) });
     return;
   }
-  const [results, about] = await Promise.all([searchJobs(query.data), summary()]);
+  if (query.data.company) await mayReadCompanies(req);
+  const [{ nextCursor: _, ...results }, about] = await Promise.all([searchJobs(query.data), summary()]);
   res.json({ ...results, ...about });
 });
 
@@ -138,24 +141,26 @@ app.get("/api/job-address/:id", async (req, res) => {
   res.json({ id: job.address });
 });
 
-/** Every company we follow, hiring now or not, one page at a time: most jobs first, most recently hiring, or A to Z. */
+/** Every company we follow, hiring now or not, one page at a time: most jobs first, most recently hiring, or A to Z. Premium. */
 app.get("/api/companies", async (req, res) => {
   const query = companyQuery.safeParse(req.query);
   if (!query.success) {
     res.status(400).json({ error: "Invalid filters.", issues: query.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) });
     return;
   }
+  await mayReadCompanies(req);
   res.json(await listCompanies(query.data));
 });
 
-/** One company: what it does and what its open jobs have in common. Its jobs come from /api/jobs?company=<slug>. */
+/** One company: what it does and what its open jobs have in common. Without premium, only its name, logo and number of jobs. Its jobs come from /api/jobs?company=<slug>. */
 app.get("/api/companies/:slug", async (req, res) => {
   const company = await getCompany(req.params.slug.toLowerCase());
   if (!company) {
     res.status(404).json({ error: "We don't know this company." });
     return;
   }
-  res.json(company);
+  const { slug, name, logo, jobs } = company;
+  res.json((await isPremium(req)) ? company : { slug, name, logo, jobs, locked: ["details"] });
 });
 
 /** Every country, with how many open jobs someone living there can apply for. */
@@ -204,7 +209,7 @@ app.get("/api/insights/summary", async (req, res) => {
   res.json(await insight(query.data));
 });
 
-/** What the sitemaps list: how many files of jobs, and every company hiring now. */
+/** What the sitemaps list: how many files of jobs there are. Companies aren't listed: that list is premium. */
 app.get("/api/sitemap", async (_req, res) => {
   res.json(await sitemapSummary());
 });

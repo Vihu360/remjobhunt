@@ -606,18 +606,9 @@ export function clearCaches() {
 /** Jobs in one sitemap file: under Google's limit of 50,000 URLs a file. */
 export const SITEMAP_SIZE = 40_000;
 
-/** How many sitemap files the shown jobs fill, and every company hiring now, for the sitemaps. */
+/** How many sitemap files the shown jobs fill. */
 export async function sitemapSummary() {
-  const [jobs, companies] = await Promise.all([
-    prisma.job.count({ where: shown() }),
-    prisma.$queryRaw<{ slug: string; latest: Date }[]>`
-      SELECT c.slug, max(j.posted_at) AS latest FROM jobs j JOIN companies c ON c.id = j.company_id
-      WHERE ${SHOWN_SQL} GROUP BY c.slug ORDER BY c.slug`,
-  ]);
-  return {
-    jobFiles: Math.max(1, Math.ceil(jobs / SITEMAP_SIZE)),
-    companies: companies.map((c) => ({ slug: c.slug, lastModified: c.latest.toISOString() })),
-  };
+  return { jobFiles: Math.max(1, Math.ceil(await prisma.job.count({ where: shown() }) / SITEMAP_SIZE)) };
 }
 
 /** One sitemap file's jobs, from 0, in a stable order so each job stays in the same file between reads. */

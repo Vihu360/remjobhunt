@@ -80,7 +80,8 @@ export interface JobDetail extends ListedJob {
   hiringContacts: HiringContact[];
   related: {
     companyJobs: number;
-    companyRoles: { id: string; title: string; hiresIn: string }[];
+    /** Its other roles. Premium: null without it. */
+    companyRoles: { id: string; title: string; hiresIn: string }[] | null;
     categoryJobs: number;
     /** Up to six similar jobs at other companies. */
     similar: ListedJob[];
@@ -152,12 +153,12 @@ export const toList = ({ updatedAt, companies, total, categories, matching, jobs
   ({ updatedAt, companies, total, categories, matching, jobs: jobs.map(toCard) });
 
 /** What premium adds to a job, as the API answers someone who has it. */
-export type JobPremium = Pick<JobDetail, "applyUrl" | "fullDescription" | "founders" | "founderPosts">;
+export type JobPremium = Pick<JobDetail, "applyUrl" | "fullDescription" | "founders" | "founderPosts" | "related">;
 
 /** A job as its page has it for everyone: nothing premium, and nothing the page doesn't show. */
 export type PublicJob = Pick<JobDetail, "id" | "title" | "company" | "companySlug" | "companyLogo" | "category" | "type" | "salary" | "hiresIn" | "locked" | "postedAt"
   | "workplace" | "internship" | "experienceYears" | "anywhere" | "cities" | "countries" | "regions" | "description" | "hiringContacts"> & {
-  related: Omit<JobDetail["related"], "similar"> & { similar: Pick<ListedJob, "id" | "title" | "company" | "companyLogo" | "category" | "workplace" | "hiresIn" | "salary" | "postedAt">[] };
+  related: Omit<JobDetail["related"], "similar" | "companyRoles"> & { similar: Pick<ListedJob, "id" | "title" | "company" | "companyLogo" | "category" | "workplace" | "hiresIn" | "salary" | "postedAt">[] };
 };
 
 /** Field by field, so one added to the API later isn't sent until it's listed here. */
@@ -168,7 +169,6 @@ export const toPublicJob = (job: JobDetail): PublicJob => ({
   description: job.description, hiringContacts: job.hiringContacts,
   related: {
     companyJobs: job.related.companyJobs, categoryJobs: job.related.categoryJobs,
-    companyRoles: job.related.companyRoles,
     similar: job.related.similar.map(({ id, title, company, companyLogo, category, workplace, hiresIn, salary, postedAt }) => ({ id, title, company, companyLogo, category, workplace, hiresIn, salary, postedAt })),
   },
 });
@@ -181,8 +181,6 @@ export interface JobResults {
   categories: { id: CategoryId; label: string; count: number }[];
   matching: number;
   jobs: ListedJob[];
-  /** Pass back as `cursor` for the next page. Null on the last page. */
-  nextCursor: string | null;
 }
 
 export interface Country {
@@ -246,8 +244,8 @@ export interface JobFilters {
 
 export const NO_FILTERS: JobFilters = { q: "", company: "", city: "", category: "", country: [], anywhere: false, posted: "", workplace: [], kind: "", experience: [], sort: "newest", page: 1 };
 
-/** The last page the API gives: it skips up to a million jobs. */
-const MAX_PAGE = 1_000_000 / PAGE_SIZE;
+/** The last page of a search the API gives: 500 jobs. Filters find the rest. */
+export const LAST_PAGE = 20;
 
 /** Reads filters from the URL, dropping anything the API would reject. */
 export function parseFilters(get: (key: string) => string | string[] | null | undefined): JobFilters {
@@ -258,7 +256,8 @@ export function parseFilters(get: (key: string) => string | string[] | null | un
   const page = Number(one("page"));
   return {
     q: one("q").slice(0, 100),
-    company: /^[a-z0-9-]{1,120}$/.test(one("company")) ? one("company") : "",
+    // One company's jobs are premium, on its own page: next.config.ts sends old addresses there.
+    company: "",
     city: /^[A-Z]{2}-[a-z0-9-]{1,80}$/.test(one("city")) ? one("city") : "",
     category: CATEGORIES.find((c) => c.id === one("category"))?.id ?? "",
     country: [...new Set(one("country").toUpperCase().split(",").map((c) => c.trim()).filter((c) => /^[A-Z]{2}$/.test(c)))].slice(0, 50),
@@ -268,7 +267,7 @@ export function parseFilters(get: (key: string) => string | string[] | null | un
     kind: one("kind") === "job" || one("kind") === "internship" ? (one("kind") as Kind) : "",
     experience: EXPERIENCE_STEPS.filter((e) => one("experience").split(",").includes(e)),
     sort: one("sort") === "pay" ? "pay" : "newest",
-    page: Number.isInteger(page) && page >= 1 && page <= MAX_PAGE ? page : 1,
+    page: Number.isInteger(page) && page >= 1 && page <= LAST_PAGE ? page : 1,
   };
 }
 
@@ -295,8 +294,8 @@ export function filtersToHref(filters: Partial<JobFilters>) {
   return `/jobs${query ? `?${query}` : ""}`;
 }
 
-/** The API request for jobs: the start of the filters' page, or the rows after `cursor`. */
-export function jobsApiPath({ q, company, city, category, country, anywhere, posted, workplace, kind, experience, sort, page }: JobFilters, cursor?: string, limit = PAGE_SIZE) {
+/** The API request for the filters' page of jobs. */
+export function jobsApiPath({ q, company, city, category, country, anywhere, posted, workplace, kind, experience, sort, page }: JobFilters, limit = PAGE_SIZE) {
   const params = new URLSearchParams({ limit: String(limit), sort });
   if (q) params.set("q", q);
   if (company) params.set("company", company);
@@ -309,8 +308,7 @@ export function jobsApiPath({ q, company, city, category, country, anywhere, pos
   if (workplace.length && workplace.length < Object.keys(WORKPLACES).length) params.set("workplace", workplace.join(","));
   if (kind) params.set("kind", kind);
   if (experience.length && experience.length < EXPERIENCE_STEPS.length) params.set("experience", experience.join(","));
-  if (cursor) params.set("cursor", cursor);
-  else if (page > 1) params.set("offset", String((page - 1) * PAGE_SIZE));
+  if (page > 1) params.set("offset", String((page - 1) * PAGE_SIZE));
   return `/api/jobs?${params}`;
 }
 

@@ -8,8 +8,11 @@ import { unstable_rethrow } from "next/navigation";
 
 const API = process.env.API_URL ?? "http://localhost:4000";
 
+/** Says that a request is the site's own: the API gives lists to nobody else (backend/src/access.ts). Only ever read on the server. */
+export const siteKey = (): Record<string, string> => (process.env.SITE_KEY ? { "x-site-key": process.env.SITE_KEY } : {});
+
 /** Fields that come with premium, as PREMIUM_FIELDS in backend/src/premium.ts lists them. */
-const PREMIUM_FIELDS = new Set(["applyUrl", "fullDescription", "founders", "founderPosts", "website", "careersUrl"]);
+const PREMIUM_FIELDS = new Set(["applyUrl", "fullDescription", "founders", "founderPosts", "website", "careersUrl", "companyRoles", "hiring"]);
 const hasContent = (value: unknown) => value != null && !(Array.isArray(value) && value.length === 0);
 
 /**
@@ -31,7 +34,7 @@ function publicOnly(data: unknown): unknown {
 
 /** An answer everyone may see. Null when there's nothing at that address; throws when the API can't be reached. */
 export async function readPublic<T>(path: string): Promise<T | null> {
-  const response = await fetch(new URL(path, API), { signal: AbortSignal.timeout(8000) });
+  const response = await fetch(new URL(path, API), { signal: AbortSignal.timeout(8000), headers: siteKey() });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`${path} answered ${response.status}`);
   return publicOnly(await response.json()) as T;

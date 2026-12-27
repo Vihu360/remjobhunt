@@ -46,7 +46,7 @@ Commands, from `backend/` or with `-w backend`:
   `category`, `country` (ISO code: jobs open worldwide, to that country, or to a region it's in), `anywhere=1` (open worldwide only),
   `kind` (`job` or `internship`), `experience` (years asked for, comma-separated: `0-1`, `2-4`, `5-7`, `8`, `unstated`),
   `minPay` (yearly USD). `sort` is `newest` or `pay`.
-  Pages use a cursor: the response's `nextCursor` goes back as `cursor`, with the same filters and sort, and is null on the last page.
+  `offset` starts a numbered page, up to 475: a search shows its first 500 jobs. `company` (one company's jobs) needs premium.
   The response also has counts per type of work for the same filters, and `matching`, the total for the filters.
 - `GET /api/jobs/:id`: one open job with the opening of its description, all of it in `fullDescription` (premium), and the company's other roles. Its id is its title, company and number, `ai-script-editor-foxelli-group-12345`: the number alone finds it, and so does the id it is saved under. Nothing sent out names the hiring system a job was read from, except the apply link itself (`backend/src/job-address.ts`).
 - `GET /api/job-address/:id`: the address of a job now, by any it has had. The job page forwards old ones itself, so nothing on the site needs it; it is there for looking one up.
@@ -61,7 +61,7 @@ Commands, from `backend/` or with `-w backend`:
 ### Premium
 
 `isPremium` in `backend/src/premium.ts` decides who has premium: someone signed in, with a paid subscription. `PREMIUM_FIELDS` lists what needs it
-(`applyUrl`, `fullDescription`, `founders`, `founderPosts`, and a company's `website` and `careersUrl`). Every JSON answer goes through it: without premium those fields are null, and `locked` names the ones that
+(`applyUrl`, `fullDescription`, `founders`, `founderPosts`, a company's `website` and `careersUrl`, its other roles on a job's page, `companyRoles`, and who's hiring in a place, `hiring`). The company list and one company's jobs are refused without premium, and `/api/companies/:slug` gives only its name, logo and number of jobs. Every JSON answer goes through it: without premium those fields are null, and `locked` names the ones that
 had something in them. To make something else premium, add its field name. `IS_PREMIUM=true` in `backend/.env` gives premium to everyone, for trying it locally.
 
 People sign up with an email, a password and a code emailed to them (see "Email codes"; `accounts.ts`, `account-routes.ts`) and pay through [Dodo Payments](https://docs.dodopayments.com) (`payments.ts`).
@@ -85,7 +85,16 @@ At most 5 emails an hour go to one address, 20 to one visitor and 200 in all.
 
 `backend/src/limits.ts` keeps one visitor, or a flood of requests, from using up the server. Each visitor gets 40 sign-ins, sign-ups and codes in 15 minutes, 60 payment checks in 15 minutes, 15 ads and 20 newsletter sign-ups an hour.
 For everyone together, two passwords are checked and three new searches run at a time; the rest wait their turn, and past that get "very busy" (503).
-The visitor's address comes from the site in `x-visitor` (`frontend/src/proxy.ts`). A new route with `perVisitor` has to be added to the `matcher` there, or all visitors share a few addresses. `frontend/next.config.ts` sets the site's security headers.
+The visitor's address comes from the site in `x-visitor` (`frontend/src/proxy.ts`), which names every browser's request. `frontend/next.config.ts` sets the site's security headers.
+
+### Copying
+
+Copying the data in bulk is banned (`/terms`, `robots.txt`, `llms.txt` and a comment at the top of each sitemap say so, in the words of `frontend/src/lib/copying.ts`). `backend/src/access.ts` is what holds against those who don't read them:
+
+- Only the site reads freely, to build its pages. A browser's request may read what premium opens (jobs, companies, one place), and nothing without it. Sitemap data, countries and reports are refused to every browser.
+- Each premium account gets 60 lists and 60 single jobs or companies in 10 minutes, and 200 lists and 400 singles a day. Saved jobs: 20 lookups an hour, 60 a day, for each visitor. Counted in memory, so a restart starts again. The first request over a limit is logged as `Limit: …`.
+- `SITE_KEY`, the same long random text on Vercel and in `backend/.env`, closes the API to anyone who finds its address and goes around Cloudflare. **Set it on Vercel first and redeploy the site, then on the server:** the other way round, the site can't read its own API.
+- Pages themselves are public, so a crawler can still read them one by one. That's for Cloudflare's bot protection and rate limits to stop, with verified search engines let through.
 
 ### Brand ads
 
@@ -194,8 +203,8 @@ No duplicates:
 
 The site lives at https://www.remjobhunt.com. Canonical tags, sitemaps, `robots.txt`, `llms.txt` and structured data are built from the frontend's `SITE_URL`, which defaults to that address in a production build (`next build`/`next start`) and to `http://localhost:3000` under `next dev`. The backend needs `SITE_URL=https://www.remjobhunt.com` in its own `.env` when live (secure cookies, payment return links). Vercel redirects `remjobhunt.com` to `www.remjobhunt.com`, so search engines see one address.
 
-- `/sitemap.xml` is an index of `/sitemaps/pages.xml`, `/sitemaps/companies.xml` (companies hiring now) and `/sitemaps/jobs-<n>.xml` (every job shown, 40,000 a file), read from `GET /api/sitemap` and `GET /api/sitemap/jobs/:n`. Submit it in Google Search Console and Bing Webmaster Tools.
-- `robots.txt` lets every crawler in, AI search included, except `/api/`, `/saved`, test pages and `/jobs` with filters. OpenAI's GPTBot, which only collects training data, is also kept off job, company and city pages: it used up the Vercel allowance. `/llms.txt` describes the site for AI assistants.
+- `/sitemap.xml` is an index of `/sitemaps/pages.xml`, `/sitemaps/places.xml` and `/sitemaps/jobs-<n>.xml` (every job shown, 40,000 a file), read from `GET /api/sitemap` and `GET /api/sitemap/jobs/:n`. Submit it in Google Search Console and Bing Webmaster Tools.
+- Companies aren't in the sitemaps, as that list is premium. `robots.txt` lets search engines in, AI search included, except `/api/`, `/saved`, test pages and lists with filters. Crawlers that collect data, for AI training or for sale (`COLLECTORS`), are also kept off job, company and place pages. `/llms.txt` describes the site for AI assistants.
 - Job pages carry `JobPosting` data for Google for Jobs, built in `frontend/src/lib/structured-data.ts`. Its description is what the page shows, as Google requires, so without premium it's the description's opening.
 - Searches, filters and later pages of `/jobs` and `/companies` are `noindex, follow`, and so are companies with no open roles.
 - Pages for each market (`/remote-jobs/singapore`, `/fr/emploi-teletravail` and others) are written in `frontend/src/lib/landing.ts`: add an entry for a new one, and the footer, sitemap and `llms.txt` list it. Their questions and answers are also given as `FAQPage` data.

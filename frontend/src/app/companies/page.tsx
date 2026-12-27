@@ -20,7 +20,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/companies">
 /** Tiles for the mosaic beside the title: the colours each type of work has across the site. */
 const TILES = ["engineering", "design", "", "product", "support", "marketing", "data", "", "sales", "people", "", "finance", "operations", "healthcare", "science", ""];
 
-export default function CompaniesPage({ searchParams }: PageProps<"/companies">) {
+export default function CompaniesPage() {
   return (
     <>
       <SiteHeader />
@@ -36,7 +36,7 @@ export default function CompaniesPage({ searchParams }: PageProps<"/companies">)
         </section>
         <section className={styles.directory} aria-label="Companies">
           <Suspense fallback={<CompanyDirectorySkeleton />}>
-            <CompanyDirectory searchParams={searchParams} />
+            <CompanyDirectory />
           </Suspense>
         </section>
       </main>

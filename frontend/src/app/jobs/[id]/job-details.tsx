@@ -41,7 +41,8 @@ export function JobDetails({ view: { job, postedOn, age, countryNames, now }, ad
 
   const Icon = CATEGORY_ICONS[job.category];
   const label = categoryLabel(job.category);
-  const { companyJobs, companyRoles, categoryJobs } = job.related;
+  const { companyJobs, categoryJobs } = job.related;
+  const companyRoles = more?.related.companyRoles ?? [];
   const companyPage = companyHref(job.companySlug);
   const split = job.cities.length > 0 && job.countries.length > 0;
 

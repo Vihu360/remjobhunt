@@ -116,7 +116,7 @@ async function Questions({ landing, heading }: { landing: Landing; heading: stri
     const now = await getNumbers<PageInsight>(insightPath(filtersOf(landing)));
     return <Faq faq={[...pay(landing.work, now), ...landing.faq, legit(landing)]} heading={heading} lang={landing.lang} />;
   }
-  const results = await getCounts(jobsApiPath(filtersOf(landing), undefined, 1));
+  const results = await getCounts(jobsApiPath(filtersOf(landing), 1));
   const top = (results?.categories ?? []).filter((c) => c.count > 0 && c.id !== "other").sort((a, b) => b.count - a.count).slice(0, 3);
   const faq = [...(results ? [count(landing, results.matching, top.map((c) => c.id), top.map((c) => c.label))] : []), legit(landing), ...landing.faq];
   return <Faq faq={faq} heading={heading} lang={landing.lang} />;

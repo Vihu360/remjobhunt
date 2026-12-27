@@ -1,8 +1,8 @@
 import { connection } from "next/server";
 import { countryPages, placeHref, type Places } from "@/lib/places";
-import { api, PAGES, urlset, type SitemapSummary } from "@/lib/sitemaps";
+import { api, PAGES, urlset } from "@/lib/sitemaps";
 
-/** One file of the sitemap: pages.xml, places.xml, companies.xml or jobs-<n>.xml. */
+/** One file of the sitemap: pages.xml, places.xml or jobs-<n>.xml. */
 export async function GET(_request: Request, { params }: RouteContext<"/sitemaps/[file]">) {
   await connection();
   const { file } = await params;
@@ -15,10 +15,6 @@ export async function GET(_request: Request, { params }: RouteContext<"/sitemaps
       ...countryPages(places).map((c) => ({ path: placeHref(c.slug) })),
       ...places.cities.flatMap((c) => slugs.has(c.country) ? [{ path: placeHref(slugs.get(c.country)!, c.slug) }] : []),
     ]);
-  }
-  if (file === "companies.xml") {
-    const { companies } = await api<SitemapSummary>("/api/sitemap");
-    return urlset(companies.map((c) => ({ path: `/companies/${encodeURIComponent(c.slug)}`, lastModified: c.lastModified })));
   }
   const jobs = /^jobs-(\d{1,4})\.xml$/.exec(file);
   if (jobs) {

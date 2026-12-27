@@ -22,7 +22,7 @@ export default function AboutPage() {
       </section>
       <section>
         <h2>What’s free and what’s premium</h2>
-        <p>Searching, filtering and browsing are free. Premium starts at {STARTING_PRICE} and adds full job descriptions, the apply link on every job, company links, founder details and saved jobs. You can cancel anytime. <Link href="/pricing">See the plans</Link>.</p>
+        <p>Searching, filtering and browsing are free. Premium starts at {STARTING_PRICE} and adds full job descriptions, the apply link on every job, company pages with every open role, founder details and saved jobs. You can cancel anytime. <Link href="/pricing">See the plans</Link>.</p>
       </section>
       <section>
         <h2>What we aren’t</h2>

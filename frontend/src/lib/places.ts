@@ -39,8 +39,8 @@ interface PlaceDetail extends PlaceCount {
   slug: string;
   name: string;
   days: number;
-  /** Companies hiring there, most jobs first: the first 60. */
-  hiring: { slug: string; name: string; logo: string | null; jobs: number }[];
+  /** Companies hiring there, most jobs first: the first 60. Premium: null without it. */
+  hiring: { slug: string; name: string; logo: string | null; jobs: number }[] | null;
   categories: { id: CategoryId; label: string; count: number }[];
   workplaces: { id: Workplace; count: number }[];
 }

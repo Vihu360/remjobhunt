@@ -15,7 +15,7 @@ const TYPES = 7;
 const ROWS = 6;
 
 /** The latest remote jobs, for the home page: enough to pick from, as one company often posts many at once. */
-export const getHomeJobs = () => getLatest(jobsApiPath(REMOTE, undefined, 60));
+export const getHomeJobs = () => getLatest(jobsApiPath(REMOTE, 60));
 
 const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
 const placeOf = (job: JobCard) => job.anywhere ? "Worldwide" : formatCity(job) ?? (job.countries.slice(0, 2).map((code) => countryNames.of(code)).join(", ") || "Country not specified");

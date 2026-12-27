@@ -33,7 +33,11 @@ const nextConfig: NextConfig = {
   },
   /** The home page is the same for everyone, so old addresses with a search on them go to the list of jobs. */
   async redirects() {
-    return HOME_FILTERS.map((key) => ({ source: "/", has: [{ type: "query" as const, key }], destination: "/jobs", permanent: false }));
+    return [
+      ...HOME_FILTERS.map((key) => ({ source: "/", has: [{ type: "query" as const, key }], destination: "/jobs", permanent: false })),
+      // One company's jobs are on its own page, with premium.
+      { source: "/jobs", has: [{ type: "query" as const, key: "company", value: "(?<company>[a-z0-9-]{1,120})" }], destination: "/companies/:company", permanent: false },
+    ];
   },
   async rewrites() {
     const api = process.env.API_URL ?? "http://localhost:4000";

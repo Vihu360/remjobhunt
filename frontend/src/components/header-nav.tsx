@@ -3,9 +3,8 @@
 import { ArrowRight, ArrowUpRight, Banknote, Bell, Bookmark, BriefcaseBusiness, Building2, ChevronDown, Clock3, Compass, Flag, Globe2, House, LayoutGrid, Map as MapIcon, MapPin, Menu, Search, Tag, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { companyHref, filtersToHref, jobsApiPath, NO_FILTERS, type JobResults } from "@/lib/jobs";
+import { filtersToHref } from "@/lib/jobs";
 import { PremiumButton, usePremium } from "./premium";
-import { Bone } from "./skeleton";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import styles from "./site-chrome.module.css";
 
@@ -25,21 +24,6 @@ const placeLinks = [
 ];
 
 function CompanySearch({ close }: { close: () => void }) {
-  const [companies, setCompanies] = useState<{ name: string; slug: string }[] | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    async function load() {
-      const response = await fetch(jobsApiPath(NO_FILTERS), { signal: controller.signal });
-      if (response.ok) {
-        const data: JobResults = await response.json();
-        const bySlug = new Map(data.jobs.map((job) => [job.companySlug, job.company]));
-        setCompanies([...bySlug].slice(0, 4).map(([slug, name]) => ({ slug, name })));
-      }
-    }
-    // Nothing to show when it fails: the search and the full list are still there.
-    void load().catch(() => {}).finally(() => { if (!controller.signal.aborted) setCompanies((found) => found ?? []); });
-    return () => controller.abort();
-  }, []);
   return (
     <>
       <Link href="/companies" onClick={close} className={styles.browseAll}>
@@ -50,11 +34,6 @@ function CompanySearch({ close }: { close: () => void }) {
         <div><input id="nav-company" name="q" type="search" required maxLength={100} placeholder="Company name" />
           <button aria-label="Search companies"><Search size={18} aria-hidden /></button></div>
       </form>
-      {companies?.length !== 0 && <p className={styles.groupLabel}>Recently hiring</p>}
-      {companies === null && <div aria-hidden>{[130, 96, 150, 112].map((w) => <div key={w} className={styles.companyBone}><Bone width={w} /></div>)}</div>}
-      {companies?.map((company) => <Link key={company.slug} href={companyHref(company.slug)} onClick={close}>
-        <Building2 size={16} aria-hidden />{company.name}
-      </Link>)}
     </>
   );
 }
