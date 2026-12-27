@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { InfoPage, infoMetadata } from "@/components/info-page";
 import styles from "@/components/info-page.module.css";
+import { STARTING_PRICE } from "@/lib/plans";
 import { SITE_NAME } from "@/lib/site";
 
 const PATH = "/about";
@@ -21,8 +22,7 @@ export default function AboutPage() {
       </section>
       <section>
         <h2>What’s free and what’s premium</h2>
-        {/* The price is also in the API's PLANS: change both. */}
-        <p>Searching, filtering and browsing are free. Premium starts at $18 for two weeks and adds full job descriptions, the apply link on every job, company links, founder details and saved jobs. You can cancel anytime.</p>
+        <p>Searching, filtering and browsing are free. Premium starts at {STARTING_PRICE} and adds full job descriptions, the apply link on every job, company links, founder details and saved jobs. You can cancel anytime. <Link href="/pricing">See the plans</Link>.</p>
       </section>
       <section>
         <h2>What we aren’t</h2>

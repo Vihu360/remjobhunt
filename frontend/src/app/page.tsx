@@ -10,6 +10,7 @@ import { SearchForm, UrlSearchForm } from "@/components/search-form";
 import { SignupForm } from "@/components/signup-form";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
 import { JsonLd } from "@/components/json-ld";
+import { STARTING_PRICE } from "@/lib/plans";
 import { faqLd, organizationLd, websiteLd } from "@/lib/structured-data";
 import styles from "./page.module.css";
 
@@ -17,10 +18,9 @@ export const metadata = { alternates: { canonical: "/" } };
 
 const POPULAR = ["Engineer", "Designer", "Product manager", "Europe", "Support"];
 
-// The price is also in the API’s PLANS: change both.
 const PROMISES = [
   { question: "What is RemjobHunt?", answer: "RemjobHunt is a job board for remote, hybrid and startup jobs. It lists open roles from companies’ own careers pages in one place, so you can filter them by country, type of work, experience and pay." },
-  { question: "Is RemjobHunt free?", answer: "Searching, filtering and browsing jobs is free. Premium starts at $18 for two weeks and adds full job descriptions, the apply link on every job, company links, founder details and saved jobs." },
+  { question: "Is RemjobHunt free?", answer: `Searching, filtering and browsing jobs is free. Premium starts at ${STARTING_PRICE} and adds full job descriptions, the apply link on every job, company links, founder details and saved jobs.` },
   { question: "Who is hiring?", answer: "The company itself. RemjobHunt isn’t a recruiter: every job comes from the hiring company, and you apply on its own site." },
   { question: "Where can I work from?", answer: "Each job names the countries or regions the company hires in, or says it hires anywhere in the world. Pick your country in the filters to see only the jobs open to you." },
   { question: "What do the jobs pay?", answer: "The card shows the range in the company’s currency whenever the company publishes one. You can also sort by highest pay, or compare typical pay by role on our salaries page." },

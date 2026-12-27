@@ -8,7 +8,8 @@ import type { Account, Subscription } from "./generated/prisma/client.ts";
 
 /**
  * The plans on sale, each a subscription product at Dodo. Dodo charges the price on its product, so the
- * two must agree: `npm run dodo:setup -w backend` makes the products from this list.
+ * two must agree: `npm run dodo:setup -w backend` makes the products from this list. The pricing page shows them
+ * from frontend/src/lib/plans.ts.
  */
 export const PLANS = [
   { id: "2-weeks", label: "2 weeks", price: 18, renews: "every 2 weeks", count: 2, interval: "Week", env: "DODO_PRODUCT_2_WEEKS", recommended: false },

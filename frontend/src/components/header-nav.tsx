@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { ArrowRight, ArrowUpRight, Banknote, Bell, Bookmark, BriefcaseBusiness, Building2, ChevronDown, Clock3, Compass, Flag, Globe2, House, LayoutGrid, Map as MapIcon, MapPin, Menu, Search, Sparkles, UserRound } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Banknote, Bell, Bookmark, BriefcaseBusiness, Building2, ChevronDown, Clock3, Compass, Flag, Globe2, House, LayoutGrid, Map as MapIcon, MapPin, Menu, Search, Tag, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { companyHref, filtersToHref, jobsApiPath, NO_FILTERS, type JobResults } from "@/lib/jobs";
@@ -59,12 +59,12 @@ function CompanySearch({ close }: { close: () => void }) {
   );
 }
 
-/** "Get premium", gone once they have it, and the way into their account. */
-function AccountLinks({ className }: { className?: string }) {
+/** Pricing, gone once they have premium, and the way into their account. */
+function AccountLinks({ className, close }: { className?: string; close?: () => void }) {
   const { me } = usePremium();
   return (
     <>
-      {!me?.premium && <PremiumButton className={className} source="header"><Sparkles size={17} aria-hidden />Get premium</PremiumButton>}
+      {!me?.premium && <Link className={className} href="/pricing" onClick={close}><Tag size={17} aria-hidden />Pricing</Link>}
       <PremiumButton className={className} source="header" view={me?.account ? "account" : "sign-in"}><UserRound size={17} aria-hidden />{me?.account ? "Account" : "Sign in"}</PremiumButton>
     </>
   );
@@ -98,7 +98,7 @@ export function HeaderNav() {
                 </>
               )}
               {section === "mobile" && <Link href="/saved" onClick={close}><Bookmark size={17} aria-hidden />Saved jobs</Link>}
-              {section === "mobile" && <AccountLinks />}
+              {section === "mobile" && <AccountLinks close={close} />}
               {(section === "companies" || section === "mobile") && <CompanySearch close={close} />}
               {section === "mobile" && <p className={styles.groupLabel}>Explore</p>}
               {(section === "explore" || section === "mobile") && shortcuts.map(({ label, href, icon: ItemIcon }) => (

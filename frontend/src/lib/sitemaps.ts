@@ -23,6 +23,7 @@ export const PAGES: { path: string; priority: number }[] = [
   { path: "/companies", priority: 0.7 },
   { path: "/remote-salaries", priority: 0.8 },
   { path: "/remote-work-report", priority: 0.8 },
+  { path: "/pricing", priority: 0.6 },
   { path: "/about", priority: 0.5 },
   { path: "/blogs", priority: 0.6 },
   ...POSTS.map((post) => ({ path: postPath(post), priority: 0.8 })),

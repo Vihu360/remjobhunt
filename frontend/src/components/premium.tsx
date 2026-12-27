@@ -53,7 +53,7 @@ let asking: Promise<Me> | null = null;
 /** Who's signed in. Asked again while the answer is on its way, it waits for that one (React starts everything twice in development). */
 const askWho = () => (asking ??= request<Me>("/api/account").finally(() => { asking = null; }));
 
-const Premium = createContext<{ me: Me | null; loaded: boolean; open: (view?: View, source?: string) => void; reload: () => Promise<void> } | null>(null);
+const Premium = createContext<{ me: Me | null; loaded: boolean; open: (view?: View, source?: string, plan?: string) => void; reload: () => Promise<void> } | null>(null);
 
 export function usePremium() {
   const value = useContext(Premium);
@@ -95,6 +95,8 @@ export function PremiumProvider({ children }: { children: ReactNode }) {
   /** Whether we've asked who's signed in, even if there was no answer. */
   const [loaded, setLoaded] = useState(false);
   const [view, setView] = useState<View | null>(null);
+  /** Id of the plan picked, once one is. */
+  const [picked, setPicked] = useState<string | null>(null);
 
   const accept = useCallback((next: Me) => {
     setMe(next);
@@ -104,9 +106,10 @@ export function PremiumProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const load = useCallback(() => askWho().then(accept).catch(() => {}).finally(() => setLoaded(true)), [accept]);
-  /** `source` says which button it was, to see what makes people want premium. */
-  const open = useCallback((next: View = "main", source = "other") => {
-    track("premium_modal_opened", { view: next, source });
+  /** `source` says which button it was, to see what makes people want premium. `plan` is the one to have picked. */
+  const open = useCallback((next: View = "main", source = "other", plan?: string) => {
+    track("premium_modal_opened", { view: next, source, plan });
+    if (plan) setPicked(plan);
     setView(next);
     void load();
   }, [load]);
@@ -149,7 +152,7 @@ export function PremiumProvider({ children }: { children: ReactNode }) {
   return (
     <Premium value={value}>
       {children}
-      <PremiumModal view={view} setView={setView} me={me} onChange={accept} />
+      <PremiumModal view={view} setView={setView} picked={picked} setPicked={setPicked} me={me} onChange={accept} />
     </Premium>
   );
 }
@@ -158,4 +161,10 @@ export function PremiumProvider({ children }: { children: ReactNode }) {
 export function PremiumButton({ className, view, source, children }: { className?: string; view?: View; source: string; children: ReactNode }) {
   const { open } = usePremium();
   return <button type="button" className={className} aria-haspopup="dialog" onClick={() => open(view, source)}>{children}</button>;
+}
+
+/** Opens the modal with this plan picked. Someone who has premium goes to their account instead, where the modal takes them anyway. */
+export function PlanButton({ plan, className, children }: { plan: string; className?: string; children: ReactNode }) {
+  const { me, open } = usePremium();
+  return <button type="button" className={className} aria-haspopup="dialog" onClick={() => open("main", "pricing_page", plan)}>{me?.premium ? "See your plan" : children}</button>;
 }

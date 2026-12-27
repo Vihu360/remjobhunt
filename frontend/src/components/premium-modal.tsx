@@ -32,10 +32,9 @@ const date = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", y
 const adStatus = ({ state, until }: MyAd) =>
   state === "live" ? `Live until ${date.format(new Date(until!))}` : state === "ended" ? `Ended ${date.format(new Date(until!))}` : state === "refunded" ? "Refunded" : "Taken down";
 
-export function PremiumModal({ view, setView, me, onChange }: {
-  view: View | null; setView: (view: View | null) => void; me: Me | null; onChange: (me: Me) => void;
+export function PremiumModal({ view, setView, picked, setPicked, me, onChange }: {
+  view: View | null; setView: (view: View | null) => void; picked: string | null; setPicked: (plan: string) => void; me: Me | null; onChange: (me: Me) => void;
 }) {
-  const [picked, setPicked] = useState<string | null>(null);
   /** Signing up on the way to paying for the plan picked, rather than just for an account. */
   const [buying, setBuying] = useState(false);
   /** The ad being edited, in place of the account. */
@@ -276,7 +275,9 @@ export function PremiumModal({ view, setView, me, onChange }: {
           {view === "done" && (
             <>
               <DialogDescription className={styles.intro}>Full descriptions, apply links, company links and founder details are open on every job now, and you can save jobs.</DialogDescription>
-              <button type="button" className={`button ${styles.primary}`} onClick={() => show(null)}>Back to the jobs</button>
+              {/* Bought on the pricing page, there are no jobs behind this. */}
+              {location.pathname === "/pricing" ? <Link href="/jobs" className={`button ${styles.primary}`} onClick={() => show(null)}>See the jobs</Link>
+                : <button type="button" className={`button ${styles.primary}`} onClick={() => show(null)}>Back to the jobs</button>}
             </>
           )}
           {view === "slow" && (
