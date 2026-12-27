@@ -32,7 +32,7 @@ export type KnownJobs = Map<string, Pick<ImportedJob, "description" | "salary" |
 
 /** Fetches every job on one company's board, remote or not, leaving out posts that only collect CVs. */
 export async function readBoard(board: Board, known?: KnownJobs): Promise<BoardJob[]> {
-  return (await readAnyPost(board, known)).filter((job) => !NOT_A_JOB.test(job.title));
+  return (await readAnyPost(board, known)).filter((job) => !NOT_A_JOB.test(job.title) && (board.only !== "remote" || job.workplace !== "onsite"));
 }
 
 async function readAnyPost(board: Board, known?: KnownJobs): Promise<BoardJob[]> {

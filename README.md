@@ -136,6 +136,8 @@ unless the company is already read another way. BambooHR is done; Greenhouse, Le
 - Workable refuses an address that asks too much: from the server, about 145 boards at once, then some 7 a minute. `workableJson` sends one request a second until the first refusal, then one every 10 seconds, so an import reads part of its boards, those read longest ago first.
 - Greenhouse refuses above some 260 boards a minute, so `greenhouseJson` asks at most 240, and rests after a refusal (`Pace` in `http.ts`).
 - Workday refuses requests (429) after a burst, so `workdayJson` sends each of its servers one at a time, and an import spends at most `WORKDAY_MINUTES` on it.
+- `backend/src/import/remote-companies.ts` lists companies taken from a public sheet of remote jobs paying $100K or more. Large employers there have `only: "remote"`:
+  only their remote and hybrid jobs are read.
 - Large employers hiring in India (Accenture, Marriott, Bosch and others) are in `INDIA` in `companies.ts`: only their jobs in India are read.
 - `npm run discover -w backend -- --ats=teamtailor` finds the companies on any one of them in Common Crawl.
 - `backend/src/import/portfolio.ts` reads investors' job boards (Accel, HV Capital, DCVC and others, all on Getro) to learn each startup's own board.

@@ -1,3 +1,5 @@
+import { REMOTE_COMPANIES } from "./remote-companies.ts";
+
 export type Ats =
   | "greenhouse" | "ashby" | "lever" | "bamboohr" | "workday" | "workable" | "smartrecruiters" | "personio" | "recruitee" | "breezy" | "rippling" | "gem"
   | "teamtailor" | "pinpoint" | "oracle" | "keka" | "zoho" | "hibob" | "jazzhr"
@@ -5,13 +7,15 @@ export type Ats =
   /** Not a hiring system: a company that lists its jobs only on its own website. See own-site.ts. */
   | "website";
 
+export type Only = "IN" | "remote";
+
 export interface Board {
   name: string;
   ats: Ats;
   /** The company's board name in its hiring system, as in boards.greenhouse.io/<token>. */
   token: string;
-  /** Read only this country's jobs: for worldwide employers whose other jobs would swamp the site. */
-  only?: "IN";
+  /** Read only this country's jobs, or only remote and hybrid ones: for large employers whose other jobs would swamp the site. */
+  only?: Only;
   /** For a company whose name another one has already: its website, which tells them apart (namesakes.ts). */
   website?: string;
 }
@@ -84,7 +88,7 @@ export const BOARDS: Board[] = [
   a("1Password", "1password"), a("Airbyte", "airbyte"), a("Alchemy", "alchemy"), a("Amplitude", "amplitude"),
   a("Anyscale", "anyscale"), a("Baseten", "baseten"), a("Buffer", "buffer"), a("Checkly", "checkly"),
   a("ClickHouse", "clickhouse"), a("Coder", "coder"), a("Cohere", "cohere"), a("DeepL", "deepl"),
-  a("ElevenLabs", "elevenlabs"), a("FullStory", "fullstory"), a("Hightouch", "hightouch"), a("InfluxData", "influxdata"),
+  a("ElevenLabs", "elevenlabs"), a("FullStory", "fullstory"), a("Hightouch", "hightouch-inc"), a("InfluxData", "influxdata"),
   a("Kong", "kong"), a("Ledger", "ledger"), a("Linear", "linear"), a("Modal", "modal"),
   a("Notion", "notion"), a("OpenAI", "openai"), a("OpenSea", "opensea"), a("Perplexity", "perplexity"),
   a("Pinecone", "pinecone"), a("Plaid", "plaid"), a("PostHog", "posthog"), a("Railway", "railway"),
@@ -116,4 +120,5 @@ export const BOARDS: Board[] = [
   { name: "Verne (robotaxi)", ats: "teamtailor", token: "careers.letsverne.com" },
   { name: "KDC Projects", ats: "hibob", token: "kdcprojects" },
   w("Organica Water", "organicawater.com/owcareers/"),
+  ...REMOTE_COMPANIES,
 ];

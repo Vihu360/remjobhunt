@@ -1,6 +1,7 @@
+import { request as httpsRequest } from "node:https";
 import type { Workplace } from "../jobs.ts";
 import type { BoardJob, KnownJobs } from "./ats.ts";
-import type { Ats } from "./companies.ts";
+import type { Ats, Only } from "./companies.ts";
 import { LongWait, clip, getJson, httpsOnly, pastShowing, postedDate, READ_DAYS, salary, USER_AGENT, workplaceOf } from "./http.ts";
 import { decodeEntities, guessCategory, htmlToLines } from "./text.ts";
 import { parsePay } from "./wellfound.ts";
@@ -86,10 +87,34 @@ export function workdayAge(text: unknown) {
 /**
  * Every Workday request goes through here. Workday counts requests across all the companies on one of
  * its servers (wd1, wd3, wd5…) and refuses everyone's (429) after a burst, so each server gets one
- * request at a time, spaced out. After a refusal it rests; until then its boards fail fast and keep their jobs.
+ * request at a time, spaced out. A refusal is often a passing one, so it's asked once more after a pause; refused
+ * again, it rests, and until then its boards fail fast and keep their jobs.
  */
 const WORKDAY_GAP_MS = 800;
+const WORKDAY_RETRY_MS = 10_000;
 const WORKDAY_REST_MS = 3 * 60_000;
+
+/** One request to Workday through Node's plain HTTPS client: most of its servers refuse the built-in fetch outright, however rarely they're asked. */
+function askWorkday(url: string, body?: unknown) {
+  const data = body === undefined ? undefined : JSON.stringify(body);
+  return new Promise<{ status: number; reason: string; type: string; text: string }>((resolve, reject) => {
+    const request = httpsRequest(url, {
+      method: data === undefined ? "GET" : "POST", signal: AbortSignal.timeout(30_000),
+      headers: { "user-agent": USER_AGENT, accept: "application/json", ...(data !== undefined && { "content-type": "application/json", "content-length": Buffer.byteLength(data) }) },
+    }, (response) => {
+      const parts: Buffer[] = [];
+      response.on("data", (part: Buffer) => parts.push(part));
+      response.on("error", reject);
+      response.on("end", () => resolve({
+        status: response.statusCode ?? 0, reason: response.statusMessage ?? "",
+        type: String(response.headers["content-type"] ?? ""), text: Buffer.concat(parts).toString("utf8"),
+      }));
+    });
+    request.on("error", reject);
+    request.end(data);
+  });
+}
+
 const workdayServers = new Map<string, { turn: Promise<unknown>; restingUntil: number }>();
 export async function workdayJson(url: string, body?: unknown) {
   const name = new URL(url).hostname.split(".")[1];
@@ -97,26 +122,22 @@ export async function workdayJson(url: string, body?: unknown) {
   workdayServers.set(name, server);
   const request = server.turn.then(async () => {
     if (Date.now() < server.restingUntil) throw new Error(`429 ${name} is resting, not asked: ${url}`);
-    const response = await fetch(url, {
-      method: body === undefined ? "GET" : "POST",
-      headers: { "user-agent": USER_AGENT, accept: "application/json", ...(body !== undefined && { "content-type": "application/json" }) },
-      body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(30_000),
-    });
+    let response = await askWorkday(url, body);
+    if (response.status === 429) {
+      await sleep(WORKDAY_RETRY_MS);
+      response = await askWorkday(url, body);
+    }
     if (response.status === 429) server.restingUntil = Date.now() + WORKDAY_REST_MS;
-    if (!response.ok) throw new Error(`${response.status} ${response.statusText} from ${url}`);
-    if (!response.headers.get("content-type")?.includes("json")) throw new Error(`200 Not a job board: ${url}`);
-    return (await response.json()) as unknown;
+    if (response.status < 200 || response.status > 299) throw new Error(`${response.status} ${response.reason} from ${url}`);
+    if (!response.type.includes("json")) throw new Error(`200 Not a job board: ${url}`);
+    return JSON.parse(response.text) as unknown;
   });
   server.turn = request.catch(() => {}).then(() => sleep(WORKDAY_GAP_MS));
   return request;
 }
 
-const IN_INDIA = /\b(india|bangalore|bengaluru|hyderabad|mumbai|pune|chennai|gurgaon|gurugram|noida|delhi|kolkata|ahmedabad|kochi|coimbatore|jaipur)\b/i;
-/**
- * The search filter that keeps a Workday board's jobs in India: its country filter when it has one,
- * otherwise every Indian place in its location filter. Null when it has no jobs there. Exported for tests.
- */
-export function workdayIndia(facets: any[]): Record<string, string[]> | null {
+/** Every choice in a Workday board's search filters, however deep. */
+function facetValues(facets: any[]) {
   const values: { param: string; name: string; id: string }[] = [];
   const walk = (list: any[], param: string) => {
     for (const v of list) {
@@ -125,7 +146,30 @@ export function workdayIndia(facets: any[]): Record<string, string[]> | null {
     }
   };
   walk(facets, "");
-  const places = values.filter((v) => /location|country/i.test(v.param));
+  return values;
+}
+
+/** Words for remote or hybrid work in a filter, a location or a title: "Remote - US", "Home Office", "Virtual". */
+const AWAY = /\b(remote|hybrid|virtual|telework|telecommute|home[- ]?based|home office|work[- ](from|at)[- ]home|anywhere)\b/i;
+const NOT_AWAY = /\b(not|non|no)[- ]+(remote|hybrid)\b/i;
+/**
+ * The search filter that keeps a Workday board's remote and hybrid jobs: its own remote filter when it
+ * has one, otherwise the locations named so. Null when it has neither. Exported for tests.
+ */
+export function workdayAway(facets: any[]): Record<string, string[]> | null {
+  const values = facetValues(facets);
+  const own = values.filter((v) => /remote/i.test(v.param));
+  const away = (own.length ? own.filter((v) => workdayPlace(v.name) !== "onsite" && workdayPlace(v.name)) : values.filter((v) => /location/i.test(v.param) && AWAY.test(v.name)));
+  return away.length ? { [away[0].param]: away.filter((v) => v.param === away[0].param).map((v) => v.id) } : null;
+}
+
+const IN_INDIA = /\b(india|bangalore|bengaluru|hyderabad|mumbai|pune|chennai|gurgaon|gurugram|noida|delhi|kolkata|ahmedabad|kochi|coimbatore|jaipur)\b/i;
+/**
+ * The search filter that keeps a Workday board's jobs in India: its country filter when it has one,
+ * otherwise every Indian place in its location filter. Null when it has no jobs there. Exported for tests.
+ */
+export function workdayIndia(facets: any[]): Record<string, string[]> | null {
+  const places = facetValues(facets).filter((v) => /location|country/i.test(v.param));
   const country = places.find((v) => /^india$/i.test(v.name.trim()));
   if (country) return { [country.param]: [country.id] };
   const cities = places.filter((v) => IN_INDIA.test(v.name));
@@ -141,19 +185,26 @@ export function workdayParts(token: string) {
   return { host: `https://${host}.myworkdayjobs.com`, tenant: host.split(".")[0], site };
 }
 
-const WORKDAY_REMOTE: Record<string, Workplace> = { remote: "remote", "fully remote": "remote", hybrid: "hybrid", flexible: "hybrid", "on-site": "onsite", onsite: "onsite", "on site": "onsite" };
+/** A company's own words for where a job is done, as "Fully Remote" or "Partially Remote". Null when they don't say. Exported for tests. */
+export function workdayPlace(label: unknown): Workplace | null {
+  const text = String(label ?? "");
+  if (NOT_AWAY.test(text)) return "onsite";
+  if (/hybrid|flexible|partial|partly|occasional|eligible|optional/i.test(text)) return "hybrid";
+  if (AWAY.test(text)) return "remote";
+  return /\bon-?\s?site\b|\bin[- ](office|person)\b/i.test(text) ? "onsite" : null;
+}
 
-async function readWorkday(token: string, base: Base, known?: KnownJobs, only?: "IN"): Promise<BoardJob[]> {
+async function readWorkday(token: string, base: Base, known?: KnownJobs, only?: Only): Promise<BoardJob[]> {
   const { host, tenant, site } = workdayParts(token);
   const api = `${host}/wday/cxs/${tenant}/${site}`;
   // Newest first: stop at the first job older than READ_DAYS. At most 50 pages (1,000 jobs).
-  const listed: { externalPath: string; title: string }[] = [];
+  const listed: { externalPath: string; title: string; remoteType?: string }[] = [];
   let appliedFacets: Record<string, string[]> = {};
   if (only) {
     const { facets } = (await workdayJson(`${api}/jobs`, { appliedFacets: {}, limit: 1, offset: 0, searchText: "" })) as { facets?: any[] };
-    const india = workdayIndia(facets ?? []);
-    if (!india) return [];
-    appliedFacets = india;
+    const filter = only === "IN" ? workdayIndia(facets ?? []) : workdayAway(facets ?? []);
+    if (!filter) return [];
+    appliedFacets = filter;
   }
   for (let offset = 0; offset < 1000; offset += 20) {
     const page = (await workdayJson(`${api}/jobs`, { appliedFacets, limit: 20, offset, searchText: "" })) as { jobPostings?: any[] };
@@ -173,7 +224,7 @@ async function readWorkday(token: string, base: Base, known?: KnownJobs, only?: 
     const title = decodeEntities(String(post.title ?? "")).trim();
     if (!title) return;
     if (saved) {
-      const { remote, workplace } = workplaceOf(null, saved.hiresIn);
+      const { remote, workplace } = workplaceOf(workdayPlace(post.remoteType), saved.hiresIn);
       jobs.push({ ...base, id: `workday-${encodeURIComponent(token)}-${id}`, title, remote, workplace, category: guessCategory(title, ""), type: null,
         applyUrl: `${host}/${site}${post.externalPath}`, teamZone: null, coreHours: null, ...saved });
       return;
@@ -186,11 +237,14 @@ async function readWorkday(token: string, base: Base, known?: KnownJobs, only?: 
     const postedAt = postedDate(info.startDate);
     if (!postedAt) return;
     const where = [info.location, ...(info.additionalLocations ?? [])].filter(Boolean).join("; ");
-    const label = WORKDAY_REMOTE[String(info.remoteType ?? "").toLowerCase()] ?? null;
+    const { remote, workplace } = workplaceOf(workdayPlace(info.remoteType) ?? (only === "remote" ? workdayPlace(where) : null), where);
+    // Said in the location too: it's what later imports have to go by when the list doesn't say.
+    const at = place(where, info.country?.descriptor);
+    const word = remote ? "Remote" : workplace === "hybrid" ? "Hybrid" : "";
     jobs.push({
-      ...base, id: `workday-${encodeURIComponent(token)}-${id}`, title, ...workplaceOf(label, where),
+      ...base, id: `workday-${encodeURIComponent(token)}-${id}`, title, remote, workplace,
       category: guessCategory(title, String(info.jobFamily ?? "")), type: info.timeType ?? null,
-      hiresIn: clip(place(where, info.country?.descriptor) || "On-site"),
+      hiresIn: clip((word && !at.toLowerCase().includes(word.toLowerCase()) ? place(word, at) : at) || "On-site"),
       applyUrl: httpsOnly(info.externalUrl) ?? `${host}/${site}${post.externalPath}`,
       salary: null, postedAt, teamZone: null, coreHours: null, description: htmlToLines(String(info.jobDescription ?? "")),
     });
@@ -290,15 +344,15 @@ async function readWorkable(token: string, base: Base): Promise<BoardJob[]> {
 
 // SmartRecruiters ----------------------------------------------------------------------------
 
-async function readSmartRecruiters(token: string, base: Base, known?: KnownJobs, only?: "IN"): Promise<BoardJob[]> {
+async function readSmartRecruiters(token: string, base: Base, known?: KnownJobs, only?: Only): Promise<BoardJob[]> {
   const company = encodeURIComponent(token);
   // Newest first: stop at the first job older than READ_DAYS. At most 1,000 jobs.
   const listed: any[] = [];
   for (let offset = 0; offset < 1000; offset += 100) {
-    const page = (await getJson(`https://api.smartrecruiters.com/v1/companies/${company}/postings?limit=100&offset=${offset}${only ? `&country=${only.toLowerCase()}` : ""}`)) as { content?: any[] };
+    const page = (await getJson(`https://api.smartrecruiters.com/v1/companies/${company}/postings?limit=100&offset=${offset}${only === "IN" ? "&country=in" : ""}`)) as { content?: any[] };
     const posts = page.content ?? [];
     const fresh = posts.filter((p) => { const at = postedDate(p.releasedDate); return at && daysAgo(at) <= READ_DAYS; });
-    listed.push(...fresh);
+    listed.push(...(only === "remote" ? fresh.filter((p) => p.location?.remote || p.location?.hybrid) : fresh));
     if (posts.length < 100 || fresh.length < posts.length) break;
   }
 
@@ -599,6 +653,10 @@ const oraclePlace = (post: any): Workplace | null => {
   return /hybrid/i.test(label) ? "hybrid" : /remote/i.test(label) ? "remote" : /on_?-?\s?site/i.test(label) ? "onsite" : null;
 };
 
+/** Whether an Oracle job is remote or hybrid, by its workplace or else its locations and title. */
+const oracleAway = (post: any) =>
+  workplaceOf(oraclePlace(post), `${[post.PrimaryLocation, ...(post.secondaryLocations ?? []).map((l: any) => l.Name)].join("; ")} ${post.Title ?? ""}`).workplace !== "onsite";
+
 /** One page of an Oracle site's jobs, newest first. */
 export async function oraclePage(token: string, limit: number, offset = 0, location?: string) {
   const { api, site } = oracleParts(token);
@@ -616,16 +674,16 @@ async function oracleIndia(token: string) {
   return india ? String(india.Id) : null;
 }
 
-async function readOracle(token: string, base: Base, known?: KnownJobs, only?: "IN"): Promise<BoardJob[]> {
+async function readOracle(token: string, base: Base, known?: KnownJobs, only?: Only): Promise<BoardJob[]> {
   const { api, page, site } = oracleParts(token);
-  const location = only ? await oracleIndia(token) : undefined;
+  const location = only === "IN" ? await oracleIndia(token) : undefined;
   if (location === null) return [];
   // Newest first: stop at the first job older than READ_DAYS. At most 1,000 jobs.
   const listed: any[] = [];
   for (let offset = 0; offset < 1000; offset += 200) {
     const { posts } = await oraclePage(token, 200, offset, location);
     const fresh = posts.filter((p) => { const at = postedDate(p.PostedDate); return at && daysAgo(at) <= READ_DAYS; });
-    listed.push(...fresh);
+    listed.push(...(only === "remote" ? fresh.filter((p) => oracleAway(p)) : fresh));
     if (posts.length < 200 || fresh.length < posts.length) break;
   }
 
@@ -864,7 +922,7 @@ async function readJazz(token: string, base: Base, known?: KnownJobs): Promise<B
   return jobs;
 }
 
-export const MORE_READERS: Partial<Record<Ats, (token: string, base: Base, known?: KnownJobs, only?: "IN") => Promise<BoardJob[]>>> = {
+export const MORE_READERS: Partial<Record<Ats, (token: string, base: Base, known?: KnownJobs, only?: Only) => Promise<BoardJob[]>>> = {
   keka: readKeka,
   zoho: readZoho,
   hibob: readHibob,

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { boardInUrl } from "../src/import/commoncrawl.ts";
 import { BOARDS } from "../src/import/companies.ts";
-import { kekaJobs, workdayIndia, zohoHost, zohoJobs } from "../src/import/readers.ts";
+import { kekaJobs, workdayAway, workdayIndia, workdayPlace, zohoHost, zohoJobs } from "../src/import/readers.ts";
 
 test("names Keka and Zoho Recruit boards in URLs", () => {
   assert.equal(boardInUrl("keka", "https://vyaparapp.keka.com/careers/jobdetails/168184"), "vyaparapp");
@@ -40,6 +40,19 @@ test("filters a Workday board to India by country, or by its Indian cities", () 
   assert.deepEqual(workdayIndia([{ facetParameter: "locationMainGroup", values: [{ facetParameter: "locationCountry", descriptor: "Countries", values: [{ descriptor: "India", id: "in" }, { descriptor: "Germany", id: "de" }] }] }]), { locationCountry: ["in"] });
   assert.deepEqual(workdayIndia([{ facetParameter: "locations", values: [{ descriptor: "Hyderabad, India", id: "h" }, { descriptor: "Indiana, US", id: "i" }, { descriptor: "Pune", id: "p" }] }]), { locations: ["h", "p"] });
   assert.equal(workdayIndia([{ facetParameter: "jobFamily", values: [{ descriptor: "India", id: "x" }] }]), null);
+});
+
+test("filters a Workday board to remote and hybrid jobs by its remote filter, or by its locations", () => {
+  const places = { facetParameter: "locationMainGroup", values: [{ facetParameter: "locations", values: [{ descriptor: "Remote - USA", id: "r" }, { descriptor: "Austin, TX", id: "a" }, { descriptor: "Virtual", id: "v" }] }] };
+  assert.deepEqual(workdayAway([places]), { locations: ["r", "v"] });
+  assert.deepEqual(workdayAway([places, { facetParameter: "remoteType", values: [{ descriptor: "Fully Remote", id: "f" }, { descriptor: "On-site", id: "o" }, { descriptor: "Not Remote", id: "n" }] }]), { remoteType: ["f"] });
+  assert.equal(workdayAway([{ facetParameter: "locations", values: [{ descriptor: "Austin, TX", id: "a" }] }]), null);
+});
+
+test("reads a company's own words for remote work on Workday", () => {
+  for (const [label, workplace] of [["Remote", "remote"], ["Fully Remote", "remote"], ["Partially Remote", "hybrid"], ["Flexible", "hybrid"], ["On-Site", "onsite"], ["Non-Remote", "onsite"], ["", null], [undefined, null]] as const) {
+    assert.equal(workdayPlace(label), workplace, String(label));
+  }
 });
 
 test("lists each board once", () => {
