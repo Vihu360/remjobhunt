@@ -1,7 +1,7 @@
 import { prisma } from "../db.ts";
 import { NOT_A_JOB, readBoard } from "./ats.ts";
 import { getJson, greenhouseJson } from "./http.ts";
-import { oracleName, oraclePage, workableJson, workdayJson, workdayName, zohoHost, workdayParts } from "./readers.ts";
+import { oracleName, oraclePage, paylocityPage, workableJson, workdayJson, workdayName, zohoHost, workdayParts } from "./readers.ts";
 import type { Ats } from "./companies.ts";
 import { decodeEntities } from "./text.ts";
 
@@ -206,6 +206,15 @@ Object.assign(SOURCES, {
     queries: [],
     token: (url: string) => subdomainOf(url, "applytojob.com", SYSTEM_SITES),
     check: (token: string) => checkByReading("jazzhr", token, async () => null),
+  },
+  paylocity: {
+    // Found only through companies' own websites and apply links: most of its companies are local employers.
+    queries: [],
+    token: (url: string) => url.match(/^https?:\/\/recruiting\.paylocity\.com\/recruiting\/jobs\/(?:all|list|details\/\d+)\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:[/?#]|$)/i)?.[1].toLowerCase() ?? null,
+    async check(token: string) {
+      const { name, posts } = await paylocityPage(token);
+      return checkByCount(async () => posts.length, async () => name);
+    },
   },
 } satisfies Partial<Record<Ats, Source>>);
 

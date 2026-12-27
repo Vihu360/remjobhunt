@@ -89,6 +89,7 @@ const BOARD_PAGES: Record<Ats, (token: string) => string> = {
   zoho: (t) => `${zohoHost(t)}/jobs/Careers`,
   hibob: (t) => `https://${t}.careers.hibob.com`,
   jazzhr: (t) => `https://${t}.applytojob.com/apply`,
+  paylocity: (t) => `https://recruiting.paylocity.com/recruiting/jobs/All/${t}`,
   ycombinator: (t) => `https://www.ycombinator.com/companies/${t}/jobs`,
   website: (t) => `https://${t}`,
 };

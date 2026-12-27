@@ -8,7 +8,7 @@ import { parsePay } from "./wellfound.ts";
 
 /**
  * Readers for Workday, Workable, SmartRecruiters, Personio, Recruitee, Breezy, Rippling, Gem,
- * Teamtailor, Pinpoint, Oracle, Keka, Zoho Recruit, HiBob and JazzHR. Each reads a
+ * Teamtailor, Pinpoint, Oracle, Keka, Zoho Recruit, HiBob, JazzHR and Paylocity. Each reads a
  * company's public careers data, keeps the date the board gives (a job without one is dropped),
  * and links to the job's page on the company's board. Boards that list newest first are read
  * only back to READ_DAYS; a job's details are asked for only when no earlier import saved them.
@@ -922,11 +922,111 @@ async function readJazz(token: string, base: Base, known?: KnownJobs): Promise<B
   return jobs;
 }
 
+// Paylocity ------------------------------------------------------------------------------------
+
+const PAYLOCITY = "https://recruiting.paylocity.com/recruiting/jobs";
+/** Paylocity gives countries in three letters. */
+const PAYLOCITY_COUNTRY: Record<string, string> = { USA: "US", CAN: "CA", GBR: "GB", AUS: "AU", IND: "IN", PHL: "PH", FRA: "FR", DEU: "DE", IRL: "IE", MEX: "MX", JPN: "JP", NLD: "NL", ESP: "ES", ITA: "IT", BRA: "BR", SGP: "SG", NZL: "NZ" };
+
+/** The jobs in a Paylocity careers page, and the company's name from its title. Null when it isn't one. Exported for tests. */
+export function paylocityList(html: string): { name: string | null; posts: any[] } | null {
+  const data = html.match(/window\.pageData\s*=\s*(\{[\s\S]*?\});?\s*<\/script>/)?.[1];
+  if (!data) return null;
+  let posts: unknown;
+  try {
+    posts = JSON.parse(data).Jobs;
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(posts)) return null;
+  const name = decodeEntities(html.match(/<title>([^<]*)/i)?.[1] ?? "").replace(/\s+-\s+Job Opportunities\s*$/i, "").trim();
+  return { name: name || null, posts: posts.filter((post) => post?.JobId && !post.IsInternal) };
+}
+
+export async function paylocityPage(token: string) {
+  const page = paylocityList(await getText(`${PAYLOCITY}/All/${encodeURIComponent(token)}`));
+  if (!page) throw new Error(`200 Not a job board: ${PAYLOCITY}/All/${token}`);
+  return page;
+}
+
+/**
+ * Where a Paylocity job is done and hires. A job marked remote is hybrid when its second code is 1, as its
+ * page says ("Hybrid Remote"); one not marked can still say hybrid in its location or title. Exported for tests.
+ */
+export function paylocityPlace(post: any): { remote: boolean; workplace: Workplace; hiresIn: string } {
+  const label: Workplace | null = post.IsRemote ? (post.IndeedRemoteType === 1 ? "hybrid" : "remote") : null;
+  const named = String(post.LocationName ?? "").trim();
+  const at = workplaceOf(label, `${named} ${post.JobTitle ?? ""}`);
+  const loc = post.JobLocation ?? {};
+  const code = PAYLOCITY_COUNTRY[String(loc.Country ?? "").toUpperCase()];
+  // A remote job's own words can say which states it hires in: "US Remote - WA, NM or TX applicants only".
+  const said = /remote worker/i.test(named) ? "" : named;
+  const where = place(...(loc.City && !(at.remote && /remote/i.test(said)) ? [loc.City, loc.State] : [said]), code && country(code));
+  const word = at.remote ? "Remote" : at.workplace === "hybrid" ? "Hybrid" : "";
+  return { ...at, hiresIn: clip((word && !where.toLowerCase().includes(word.toLowerCase()) ? place(word, where) : where) || "On-site") };
+}
+
+/** Pay in a company's own words: the first amount or range in dollars, as "$180,000.00-$215,000.00 annually + Bonus". Exported for tests. */
+export function paylocityPay(text: string, countryCode?: string) {
+  const range = text.match(/\$\s*(\d[\d,]*(?:\.\d+)?)\s*(k\b)?(?:\s*(?:-|–|—|to)\s*\$?\s*(\d[\d,]*(?:\.\d+)?)\s*(k\b)?)?/i);
+  if (!range) return null;
+  const amount = (digits: string, thousands: unknown) => Number(digits.replace(/,/g, "")) * (thousands ? 1000 : 1);
+  const [, low, lowK, high, highK] = range;
+  const max = high ? amount(high, highK) : undefined;
+  // "$150-$300K": the K is for both.
+  const min = amount(low, lowK || (highK && Number(low.replace(/,/g, "")) < 1000));
+  return salary(min, max, /\bCAD\b/.test(text) || (countryCode === "CAN" && !/\bUSD\b/.test(text)) ? "CAD" : "USD", "year", text);
+}
+
+/** A Paylocity job page's text, type and pay. Exported for tests. */
+export function paylocityDetail(html: string) {
+  const start = html.indexOf('class="job-preview-details"');
+  const end = html.indexOf('class="preview-bottom-apply-btn"', start);
+  if (start < 0) return null;
+  const parts = new Map(html.slice(start, end < 0 ? undefined : end).split(/<div class="job-listing-header"[^>]*>/).slice(1).map((part) => {
+    const close = part.indexOf("</div>");
+    return [part.slice(0, close).trim(), part.slice(close + 6)] as const;
+  }));
+  const line = (name: string) => htmlToLines(parts.get(name) ?? "").join(" ").trim();
+  const requirements = parts.get("Requirements");
+  return {
+    description: htmlToLines(`${parts.get("Description") ?? ""}${requirements ? `<h3>Requirements</h3>${requirements}` : ""}`),
+    type: line("Job Type") || null, pay: line("Salary Description"),
+  };
+}
+
+async function readPaylocity(token: string, base: Base, known?: KnownJobs, only?: Only): Promise<BoardJob[]> {
+  const { posts } = await paylocityPage(token);
+  const listed = posts.flatMap((post) => {
+    const postedAt = postedDate(post.PublishedDate);
+    const title = decodeEntities(String(post.JobTitle ?? "")).trim();
+    const at = paylocityPlace(post);
+    return postedAt && title && daysAgo(postedAt) <= READ_DAYS && (only !== "remote" || at.workplace !== "onsite") ? [{ post, id: String(post.JobId), postedAt, title, at }] : [];
+  }).sort((a, b) => b.postedAt.localeCompare(a.postedAt));
+  const jobs: BoardJob[] = [];
+  await each(dueNow(listed, ({ id }) => known?.has(id) ?? false), 2, async ({ post, id, postedAt, title, at }) => {
+    const applyUrl = `${PAYLOCITY}/Details/${encodeURIComponent(id)}/${encodeURIComponent(token)}`;
+    const common = { ...base, id: `paylocity-${encodeURIComponent(token)}-${id}`, title, ...at, category: guessCategory(title, String(post.HiringDepartment ?? "")), applyUrl, postedAt, teamZone: null, coreHours: null };
+    const saved = known?.get(id);
+    if (saved && !textMissing(saved, postedAt)) {
+      jobs.push({ ...common, type: saved.savedType ?? null, salary: saved.salary, description: saved.description });
+      return;
+    }
+    await sleep(300);
+    const detail = paylocityDetail(await getText(applyUrl).catch(() => ""));
+    // Read next time rather than shown without a description.
+    if (!detail) return;
+    jobs.push({ ...common, type: detail.type, salary: paylocityPay(detail.pay, post.JobLocation?.Country), description: detail.description });
+  });
+  return jobs;
+}
+
 export const MORE_READERS: Partial<Record<Ats, (token: string, base: Base, known?: KnownJobs, only?: Only) => Promise<BoardJob[]>>> = {
   keka: readKeka,
   zoho: readZoho,
   hibob: readHibob,
   jazzhr: readJazz,
+  paylocity: readPaylocity,
   rippling: readRippling,
   gem: readGem,
   workday: readWorkday,

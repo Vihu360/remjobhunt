@@ -2,7 +2,7 @@ import { REMOTE_COMPANIES } from "./remote-companies.ts";
 
 export type Ats =
   | "greenhouse" | "ashby" | "lever" | "bamboohr" | "workday" | "workable" | "smartrecruiters" | "personio" | "recruitee" | "breezy" | "rippling" | "gem"
-  | "teamtailor" | "pinpoint" | "oracle" | "keka" | "zoho" | "hibob" | "jazzhr"
+  | "teamtailor" | "pinpoint" | "oracle" | "keka" | "zoho" | "hibob" | "jazzhr" | "paylocity"
   | "ycombinator"
   /** Not a hiring system: a company that lists its jobs only on its own website. See own-site.ts. */
   | "website";
