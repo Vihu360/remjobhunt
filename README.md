@@ -17,7 +17,7 @@ Postgres runs from `docker-compose.yml`, on port 5433 so it doesn't clash with a
 Prisma describes it in `backend/prisma/schema.prisma`, with migrations in `backend/prisma/migrations`.
 
 - `companies` and `boards`: each company and its public board on Greenhouse, Ashby, Lever or BambooHR, with how the last read went.
-- `jobs`: every open job, and those closed today. A job its board stops listing gets `closed_at` (and `is_closed`, which Postgres keeps in step), and only open jobs are shown. Closed jobs are deleted every day at 23:55 India time, except ones someone saved (`backend/src/import/cleanup.ts`). Open jobs too old for the site to show (`SHOW_DAYS`) are kept without their description, which takes most of the space. A job that reappears opens again.
+- `jobs`: every open job the site shows, and those closed today. A job its board stops listing gets `closed_at` (and `is_closed`, which Postgres keeps in step), and only open jobs are shown. Closed jobs are deleted every day at 23:55 India time, except ones someone saved (`backend/src/import/cleanup.ts`). Jobs too old for the site to show (`SHOW_DAYS`, 15) aren't saved, and are deleted in the same clean-up as they get there, except ones someone saved. A job that reappears opens again.
   A board that keeps failing keeps its jobs for 48 hours, then they're closed too (`FAILING_HOURS` in `save.ts`).
   While most of a hiring system's boards fail, its jobs are kept: that's an outage, not companies leaving.
   `duplicate_of` hides an open job a job seeker couldn't tell apart from another (same company, title, city and workplace). A copy that applies on the company's own site is shown first, a hiring system's link (Greenhouse, Ashby...) being the fallback; then the one with pay, then a description, then the newest. It's recomputed after every import.
@@ -27,6 +27,7 @@ Prisma describes it in `backend/prisma/schema.prisma`, with migrations in `backe
   `search` is a full-text index of title, company, location and description, computed by Postgres.
   `internship` and `experience_years` are read from the title, type and description by `import/experience.ts`.
   After changing its rules, `npm run experience -w backend` applies them to the jobs already saved.
+- `old_jobs`: the jobs boards still list that are too old for `jobs`: only their id, date and place, so imports don't ask for them again or take them for new.
 - `countries` and `regions`: filled from `backend/src/geo.ts` on every API start. A country lists the regions it's in.
 - `discovery_listings`, `board_searches`: see Wellfound and We Work Remotely below.
 - `subscribers`, `import_runs`.

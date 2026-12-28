@@ -43,13 +43,14 @@ test("a failing board keeps its jobs at first, and closes them after 48 hours of
 });
 
 test("the same role is shown once, the fullest copy first", async () => {
+  const days = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
   const same = (id: string, title: string, postedAt: string, extra: Partial<ImportedJob> = {}) =>
     ({ ...job(id), title, postedAt, ...extra });
   await saveBoardJobs(board, "curated", [
-    same("x1", "Senior Engineer", "2026-12-01T00:00:00Z"),
-    same("x2", "Senior engineer!", "2026-12-10T00:00:00Z"),
-    same("x3", "Senior Engineer", "2026-12-05T00:00:00Z", { salary: { min: 1, max: 2, currency: "USD", period: "year" } }),
-    same("x4", "Senior Engineer", "2026-12-06T00:00:00Z", { hiresIn: "Remote, Germany" }),
+    same("x1", "Senior Engineer", days(10)),
+    same("x2", "Senior engineer!", days(1)),
+    same("x3", "Senior Engineer", days(6), { salary: { min: 1, max: 2, currency: "USD", period: "year" } }),
+    same("x4", "Senior Engineer", days(5), { hiresIn: "Remote, Germany" }),
   ]);
   await markDuplicates();
   const rows = await prisma.job.findMany({ where: { board: { token: board.token } }, select: { externalId: true, id: true, duplicateOfId: true } });
@@ -61,7 +62,7 @@ test("the same role is shown once, the fullest copy first", async () => {
   assert.equal(byExt.x4.duplicateOfId, null);
 
   // When the shown one closes, the other is shown again.
-  await saveBoardJobs(board, "curated", [same("x1", "Senior Engineer", "2026-12-01T00:00:00Z")]);
+  await saveBoardJobs(board, "curated", [same("x1", "Senior Engineer", days(10))]);
   await markDuplicates();
   const x1 = await prisma.job.findFirst({ where: { board: { token: board.token }, externalId: "x1" } });
   assert.equal(x1!.duplicateOfId, null);

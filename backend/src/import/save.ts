@@ -86,25 +86,30 @@ async function addCities(cities: CityPlace[]) {
   for (const key of fresh.keys()) knownCities.add(key);
 }
 
-/** A board read that worked: its jobs are saved and the ones it no longer lists are closed. */
+/** A board read that worked: its jobs are saved, except those too old to show, and the ones it no longer lists are closed. */
 export async function saveBoardJobs(board: Board, origin: Origin, jobs: ImportedJob[]) {
   const prefix = `${board.ats}-${encodeURIComponent(board.token)}-`;
   return inTurn(async () => {
     // Read from the texts before the transaction: on a large board this takes a while, and would hold a connection.
-    const rows = [...new Map(jobs.map((job) => [job.id, fitPay(job)])).values()].map((job) => {
+    const listed = [...new Map(jobs.map((job) => [job.id, fitPay(job)])).values()];
+    const externalId = (job: ImportedJob) => (job.id.startsWith(prefix) ? job.id.slice(prefix.length) : job.id);
+    // Too old for the site: only remembered, in old_jobs.
+    const old = listed.filter((job) => pastShowing(job.postedAt))
+      .map((job) => ({ externalId: externalId(job), postedAt: new Date(job.postedAt), locationText: job.hiresIn, employmentType: job.type }));
+    const rows = listed.filter((job) => !pastShowing(job.postedAt)).map((job) => {
       const place = parseLocation(job.hiresIn);
       const workplace = job.workplace ?? "remote";
       const usdMax = usdYear(job.salary, "max");
       const description = job.description.join("\n");
       return {
         public_id: job.id,
-        external_id: job.id.startsWith(prefix) ? job.id.slice(prefix.length) : job.id,
+        external_id: externalId(job),
         // Only where the job shows as remote anyway: on any other, those words are all that says so.
         title: workplace === "remote" ? withoutRemote(job.title) : job.title,
         category: job.category,
         employment_type: job.type,
         apply_url: job.applyUrl,
-        description: pastShowing(job.postedAt) ? "" : description,
+        description,
         internship: isInternship(job.title, job.type),
         experience_years: experienceYears(job.title, description),
         location_text: job.hiresIn,
@@ -194,13 +199,17 @@ export async function saveBoardJobs(board: Board, origin: Origin, jobs: Imported
           INSERT INTO job_cities (job_id, city_id) SELECT job_id, city_id FROM want ON CONFLICT DO NOTHING`;
       }
 
+      await tx.oldJob.deleteMany({ where: { boardId: row.id } });
+      if (old.length) await tx.oldJob.createMany({ data: old.map((job) => ({ boardId: row.id, ...job })), skipDuplicates: true });
+
+      // One that has grown old isn't closed while its board lists it: the daily clean-up deletes it.
       const closed = await tx.job.updateMany({
-        where: { boardId: row.id, closedAt: null, externalId: { notIn: rows.map((r) => r.external_id) } },
+        where: { boardId: row.id, closedAt: null, externalId: { notIn: [...rows.map((r) => r.external_id), ...old.map((job) => job.externalId)] } },
         data: { closedAt: new Date() },
       });
       await tx.board.update({
         where: { id: row.id },
-        data: { active: true, lastCheckedAt: new Date(), lastOk: true, lastOkAt: new Date(), lastError: null, lastJobCount: rows.length },
+        data: { active: true, lastCheckedAt: new Date(), lastOk: true, lastOkAt: new Date(), lastError: null, lastJobCount: listed.length },
       });
       return { listed: rows.length, changed, closed: closed.count, companyId: row.companyId };
     }, { maxWait: 60_000, timeout: 60_000 });

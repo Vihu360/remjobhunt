@@ -48,7 +48,7 @@ async function each<T>(items: T[], workers: number, task: (item: T) => Promise<v
 }
 
 /**
- * Whether a saved job needs its text read again: jobs too old to show are saved without it, and some
+ * Whether a saved job needs its text read again: jobs too old to show are remembered without it, and some
  * systems give a job a new date when it's posted again.
  */
 export const textMissing = (saved: { description: string[] }, postedAt: string) => !saved.description.length && !pastShowing(postedAt);

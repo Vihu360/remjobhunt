@@ -14,8 +14,7 @@ export function lastDue(now: number) {
 
 /**
  * Deletes closed jobs, whose text and search data take most of their space, and lets Postgres use that
- * space again. A job someone saved is kept: their saved list shows it as no longer listed. Open jobs are
- * never deleted, however old. A few at a time, passing over jobs an import is writing: those wait for the
+ * space again. A job someone saved is kept: their saved list shows it as no longer listed. A few at a time, passing over jobs an import is writing: those wait for the
  * next day. Returns how many were deleted. Only one board's with `boardId`, for tests.
  */
 export async function deleteClosedJobs(boardId?: bigint) {
@@ -35,13 +34,47 @@ export async function deleteClosedJobs(boardId?: bigint) {
   return deleted;
 }
 
+/**
+ * Deletes open jobs too old for the site to show (SHOW_DAYS), except ones someone saved. They're remembered in
+ * old_jobs, so imports neither ask their boards for them again nor take them for new. Like deleteClosedJobs, it
+ * passes over jobs being written. Returns how many were deleted. Only one board's with `boardId`, for tests.
+ */
+export async function deleteOldJobs(boardId: bigint | null = null) {
+  let deleted = 0;
+  for (let after = 0n; ;) {
+    const batch = await prisma.$queryRaw<{ id: bigint }[]>`
+      SELECT j.id FROM jobs j
+      WHERE j.id > ${after} AND j.closed_at IS NULL AND j.posted_at < now() - make_interval(days => ${SHOW_DAYS})
+        AND (${boardId}::bigint IS NULL OR j.board_id = ${boardId}::bigint)
+        AND NOT EXISTS (SELECT 1 FROM saved_jobs s WHERE s.job_id = j.id)
+      ORDER BY j.id LIMIT ${PER_BATCH}`;
+    if (!batch.length) break;
+    after = batch[batch.length - 1].id;
+    // Asked again here: an import may have given a job a new date since, or someone saved it.
+    deleted += await prisma.$executeRaw`
+      WITH gone AS (
+        DELETE FROM jobs WHERE id IN (
+          SELECT j.id FROM jobs j
+          WHERE j.id = ANY(${batch.map((job) => job.id)}::bigint[]) AND j.closed_at IS NULL
+            AND j.posted_at < now() - make_interval(days => ${SHOW_DAYS})
+            AND NOT EXISTS (SELECT 1 FROM saved_jobs s WHERE s.job_id = j.id)
+          ORDER BY j.id FOR UPDATE SKIP LOCKED)
+        RETURNING board_id, external_id, posted_at, location_text, employment_type
+      )
+      INSERT INTO old_jobs (board_id, external_id, posted_at, location_text, employment_type)
+      SELECT board_id, external_id, posted_at, location_text, employment_type FROM gone
+      ON CONFLICT (board_id, external_id) DO UPDATE SET posted_at = excluded.posted_at`;
+  }
+  if (deleted) await prisma.$executeRawUnsafe("VACUUM (ANALYZE) jobs");
+  return deleted;
+}
+
 /** Jobs whose text is cleared at once: a small write each, as the text itself is only dropped. */
 const TEXTS_PER_BATCH = 2000;
 
 /**
  * Clears the text of open jobs too old for the site to show. The jobs stay, with everything else about
- * them. Imports save such jobs without their text (`pastShowing`), so this is for the ones on boards that
- * haven't been read since. Like deleteClosedJobs, it passes over jobs being written. Returns how many were
+ * them: these are the ones deleteOldJobs keeps because someone saved them. Like deleteClosedJobs, it passes over jobs being written. Returns how many were
  * cleared. Only one board's with `boardId`, for tests.
  */
 export async function clearOldTexts(boardId: bigint | null = null) {
@@ -65,13 +98,14 @@ export async function clearOldTexts(boardId: bigint | null = null) {
   return cleared;
 }
 
-/** Deletes closed jobs and clears old jobs' texts at the end of every day, and soon after a start if the last time was missed. */
+/** Deletes closed and old jobs, and clears the texts of old ones someone saved, at the end of every day, and soon after a start if the last time was missed. */
 export async function cleanUpDaily() {
   const run = async () => {
     try {
       const deleted = await deleteClosedJobs();
+      const old = await deleteOldJobs();
       const cleared = await clearOldTexts();
-      console.log(`Daily clean-up: ${deleted} closed jobs deleted, the text of ${cleared} old ones cleared.`);
+      console.log(`Daily clean-up: ${deleted} closed and ${old} old jobs deleted, the text of ${cleared} saved ones cleared.`);
     } catch (error) {
       console.error("Daily clean-up failed, trying again tomorrow:", error);
     }

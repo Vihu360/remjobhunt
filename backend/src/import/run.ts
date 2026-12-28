@@ -128,13 +128,17 @@ async function boardJobs({ board, listed }: Planned): Promise<ImportedJob[]> {
 /** Systems that need a request a job for its details: imports reuse what's saved instead. */
 const ASKS_PER_JOB = new Set<Board["ats"]>(["bamboohr", "workday", "smartrecruiters", "breezy", "personio", "rippling", "pinpoint", "oracle", "website", "jazzhr", "paylocity"]);
 
-/** A board's open jobs as last saved, by their id on the board. */
-async function knownJobs(board: Board): Promise<KnownJobs> {
+/** A board's open jobs as last saved, by their id on the board, with the old ones that are only remembered. Exported for tests. */
+export async function knownJobs(board: Board): Promise<KnownJobs> {
   const rows = await prisma.job.findMany({
     where: { closedAt: null, board: { ats: board.ats, token: board.token } },
     select: { externalId: true, description: true, locationText: true, postedAt: true, employmentType: true, salaryMin: true, salaryMax: true, salaryCurrency: true, salaryPeriod: true },
   });
-  return new Map(rows.map((r) => [r.externalId, {
+  const old = await prisma.oldJob.findMany({ where: { board: { ats: board.ats, token: board.token } } });
+  const known: KnownJobs = new Map(old.map((r) => [r.externalId, {
+    description: [], hiresIn: r.locationText, postedAt: r.postedAt.toISOString(), savedType: r.employmentType, salary: null,
+  }]));
+  for (const r of rows) known.set(r.externalId, {
     description: r.description ? r.description.split("\n") : [],
     hiresIn: r.locationText,
     postedAt: r.postedAt.toISOString(),
@@ -142,7 +146,8 @@ async function knownJobs(board: Board): Promise<KnownJobs> {
     salary: r.salaryCurrency && r.salaryPeriod
       ? { min: Number(r.salaryMin), max: Number(r.salaryMax), currency: r.salaryCurrency, period: r.salaryPeriod }
       : null,
-  }]));
+  });
+  return known;
 }
 
 /**

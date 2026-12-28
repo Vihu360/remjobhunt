@@ -261,6 +261,7 @@ model Board {
 
   company  Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
   jobs     Job[]
+  oldJobs OldJob[]
   searches BoardSearch[]
 
   @@unique([ats, token])
@@ -392,6 +393,22 @@ model Job {
   @@index([boardId], map: "jobs_board")
   @@index([duplicateOfId], map: "jobs_duplicate_of", where: raw("duplicate_of IS NOT NULL"))
   @@map("jobs")
+}
+
+/// A job its board still lists that's too old for the site, so it isn't in jobs. Remembered so imports don't ask
+/// its board for it again, and so one posted again keeps the first date we saw.
+model OldJob {
+  boardId        BigInt   @map("board_id")
+  /// The job's id on its board.
+  externalId     String   @map("external_id")
+  postedAt       DateTime @map("posted_at") @db.Timestamptz
+  locationText   String   @map("location_text")
+  employmentType String?  @map("employment_type")
+
+  board Board @relation(fields: [boardId], references: [id], onDelete: Cascade)
+
+  @@id([boardId, externalId])
+  @@map("old_jobs")
 }
 
 // Finding companies: job sites read only to learn who is hiring -----------------------------
