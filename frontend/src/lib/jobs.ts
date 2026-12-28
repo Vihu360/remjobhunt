@@ -218,6 +218,10 @@ export const formatExperience = (years: number | null) => years === null ? null 
 export const POSTED = { "2h": "Last hour", "24h": "Last 24 hours", "7d": "Last 7 days" } as const;
 export type Posted = keyof typeof POSTED;
 
+/** Narrower kinds of work inside a category, as the API knows them, and what a list of them is called. */
+export const TOPICS = { legal: "Legal jobs" } as const;
+export type Topic = keyof typeof TOPICS;
+
 export interface JobFilters {
   q: string;
   /** One company's jobs only, by its slug. */
@@ -237,12 +241,14 @@ export interface JobFilters {
   kind: Kind | "";
   /** The amounts of experience ticked; none shows every job. */
   experience: Experience[];
+  /** One narrower kind of work; "" for all. */
+  topic: Topic | "";
   sort: Sort;
   /** Numbered page, from 1. */
   page: number;
 }
 
-export const NO_FILTERS: JobFilters = { q: "", company: "", city: "", category: "", country: [], anywhere: false, posted: "", workplace: [], kind: "", experience: [], sort: "newest", page: 1 };
+export const NO_FILTERS: JobFilters = { q: "", company: "", city: "", category: "", country: [], anywhere: false, posted: "", workplace: [], kind: "", experience: [], topic: "", sort: "newest", page: 1 };
 
 /** The last page of a search the API gives: 500 jobs. Filters find the rest. */
 export const LAST_PAGE = 20;
@@ -266,13 +272,14 @@ export function parseFilters(get: (key: string) => string | string[] | null | un
     workplace: (Object.keys(WORKPLACES) as Workplace[]).filter((w) => one("workplace").split(",").includes(w)),
     kind: one("kind") === "job" || one("kind") === "internship" ? (one("kind") as Kind) : "",
     experience: EXPERIENCE_STEPS.filter((e) => one("experience").split(",").includes(e)),
+    topic: one("topic") in TOPICS ? (one("topic") as Topic) : "",
     sort: one("sort") === "pay" ? "pay" : "newest",
     page: Number.isInteger(page) && page >= 1 && page <= LAST_PAGE ? page : 1,
   };
 }
 
 /** The URL query for a set of filters. Changing any filter starts again from the first page. */
-export function filtersToParams({ q, company, city, category, country, anywhere, posted, workplace, kind, experience, sort, page }: Partial<JobFilters>) {
+export function filtersToParams({ q, company, city, category, country, anywhere, posted, workplace, kind, experience, topic, sort, page }: Partial<JobFilters>) {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
   if (company) params.set("company", company);
@@ -284,6 +291,7 @@ export function filtersToParams({ q, company, city, category, country, anywhere,
   if (workplace?.length) params.set("workplace", workplace.join(","));
   if (kind) params.set("kind", kind);
   if (experience?.length) params.set("experience", experience.join(","));
+  if (topic) params.set("topic", topic);
   if (sort && sort !== "newest") params.set("sort", sort);
   if (page && page > 1) params.set("page", String(page));
   return params;
@@ -295,7 +303,7 @@ export function filtersToHref(filters: Partial<JobFilters>) {
 }
 
 /** The API request for the filters' page of jobs. */
-export function jobsApiPath({ q, company, city, category, country, anywhere, posted, workplace, kind, experience, sort, page }: JobFilters, limit = PAGE_SIZE) {
+export function jobsApiPath({ q, company, city, category, country, anywhere, posted, workplace, kind, experience, topic, sort, page }: JobFilters, limit = PAGE_SIZE) {
   const params = new URLSearchParams({ limit: String(limit), sort });
   if (q) params.set("q", q);
   if (company) params.set("company", company);
@@ -308,6 +316,7 @@ export function jobsApiPath({ q, company, city, category, country, anywhere, pos
   if (workplace.length && workplace.length < Object.keys(WORKPLACES).length) params.set("workplace", workplace.join(","));
   if (kind) params.set("kind", kind);
   if (experience.length && experience.length < EXPERIENCE_STEPS.length) params.set("experience", experience.join(","));
+  if (topic) params.set("topic", topic);
   if (page > 1) params.set("offset", String((page - 1) * PAGE_SIZE));
   return `/api/jobs?${params}`;
 }

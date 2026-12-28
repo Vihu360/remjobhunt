@@ -15,8 +15,8 @@ import { breadcrumbLd, faqLd } from "@/lib/structured-data";
 import boardStyles from "@/app/page.module.css";
 import styles from "./landing-page.module.css";
 
-/** The filters a page lists: one type of work anywhere, or remote jobs aimed at a market's countries plus those open worldwide. */
-const filtersOf = ({ countries, category }: Landing): JobFilters => ({ ...NO_FILTERS, category: category ?? ("" as const), country: countries, anywhere: !category, workplace: ["remote" as const] });
+/** The filters a page lists: one kind of work anywhere, one city, or remote jobs aimed at a market's countries plus those open worldwide. */
+const filtersOf = ({ countries, category, narrowed, city, work }: Landing): JobFilters => ({ ...NO_FILTERS, category: category ?? ("" as const), country: countries, anywhere: !work && !city, city: city ?? "", workplace: ["remote" as const], ...narrowed });
 
 export function landingMetadata(landing: Landing): Metadata {
   const languages = landing.translation
@@ -31,7 +31,7 @@ export function landingMetadata(landing: Landing): Metadata {
 }
 
 const TEXT = {
-  en: { home: "Home", jobs: "Jobs", more: "Remote jobs in other places", roles: "Remote jobs by type of work", faq: ({ work, countries, place }: Landing) => `Questions about remote ${work ? `${work} jobs` : countries.length ? `jobs in ${place}` : "jobs worldwide"}` },
+  en: { home: "Home", jobs: "Jobs", more: "Remote jobs in other places", roles: "Remote jobs by type of work", faq: ({ work, countries, place, city }: Landing) => `Questions about remote ${work ? `${work} jobs` : countries.length || city ? `jobs in ${place}` : "jobs worldwide"}` },
   fr: { home: "Accueil", jobs: "Offres", more: "Télétravail dans d’autres pays (en anglais)", roles: "Télétravail par métier (en anglais)", faq: () => "Questions sur le télétravail en France" },
 };
 
@@ -98,11 +98,11 @@ async function Answer({ landing }: { landing: Landing }) {
     const n = (value: number) => value.toLocaleString("fr-FR");
     return <p className={styles.answer}>{SITE_NAME} recense en ce moment <strong>{n(now.jobs)} offres en télétravail</strong> ouvertes aux personnes qui vivent en France, dans {n(now.companies)} entreprises. {n(now.anywhere)} recrutent dans le monde entier et {n(now.paid)} affichent un salaire. Toutes ont été publiées au cours des {now.days} derniers jours.</p>;
   }
-  const { work, countries, place } = landing;
+  const { work, countries, place, city } = landing;
   return (
     <p className={styles.answer}>
       {SITE_NAME} lists <strong>{number(now.jobs)} remote {work ? `${work} ` : ""}jobs</strong> at {number(now.companies)} companies right now, all posted in the last {now.days} days
-      {work ? <>, and {number(now.anywhere)} of them hire anywhere in the world.</> : countries.length
+      {work ? <>, and {number(now.anywhere)} of them hire anywhere in the world.</> : city ? <>. Each one names {place} as a place it hires.</> : countries.length
         ? <>. All are open to people in {place}, including {number(now.anywhere)} that hire anywhere in the world.</>
         : <>, with no limit on where you live.</>}
       {" "}{number(now.paid)} publish their pay. {now.pay && paySentence(now.pay)}
@@ -152,10 +152,10 @@ function count(landing: Landing, matching: number, ids: CategoryId[], labels: st
     };
   }
   const kinds = list(labels.map((l) => l.toLowerCase().replace(/\bai\b/, "AI")), "and");
-  const worldwide = landing.countries.length === 0;
+  const worldwide = landing.countries.length === 0 && !landing.city;
   return {
-    question: worldwide ? "How many remote jobs are open worldwide right now?" : `How many remote jobs are open to people in ${landing.place}?`,
-    answer: `Right now ${matching.toLocaleString("en")} remote jobs on ${SITE_NAME} are open to people ${worldwide ? "anywhere in the world" : `in ${landing.place}, counting jobs open worldwide`}.${kinds ? ` The most common are in ${kinds}.` : ""} The list is refreshed every hour from companies’ own careers pages, and a job leaves it when the company closes it.`,
+    question: worldwide ? "How many remote jobs are open worldwide right now?" : landing.city ? `How many remote jobs are there in ${landing.place}?` : `How many remote jobs are open to people in ${landing.place}?`,
+    answer: `Right now ${matching.toLocaleString("en")} remote jobs on ${SITE_NAME} ${landing.city ? `name ${landing.place} as a place they hire` : `are open to people ${worldwide ? "anywhere in the world" : `in ${landing.place}, counting jobs open worldwide`}`}.${kinds ? ` The most common are in ${kinds}.` : ""} The list is refreshed every hour from companies’ own careers pages, and a job leaves it when the company closes it.`,
   };
 }
 

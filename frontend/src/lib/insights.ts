@@ -1,4 +1,4 @@
-import { filtersToParams, type CategoryId } from "./jobs";
+import { filtersToParams, type CategoryId, type JobFilters } from "./jobs";
 
 /** Numbers about the remote jobs open now, from the API's /api/insights. */
 
@@ -38,8 +38,8 @@ export interface Report {
   experience: { entry: number; middle: number; senior: number; stated: number };
 }
 
-export const insightPath = (filters: { category?: CategoryId | ""; country?: string[]; anywhere?: boolean }) =>
-  `/api/insights/summary?${filtersToParams({ category: filters.category, country: filters.country, anywhere: filters.anywhere })}`;
+export const insightPath = ({ category, country, anywhere, experience, city, kind, topic }: Partial<JobFilters>) =>
+  `/api/insights/summary?${filtersToParams({ category, country, anywhere, experience, city, kind, topic })}`;
 
 export const number = (n: number) => n.toLocaleString("en");
 

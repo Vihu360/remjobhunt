@@ -83,7 +83,80 @@ const ROLES: { id: CategoryId; label: string; work: string; roles: string; quest
 
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
-export const ROLE_LANDINGS: Landing[] = ROLES.map(({ id, label, work, roles, question, answer }) => ({
+/** Remote jobs for people starting out: "remote jobs no experience", "entry level remote jobs". */
+const ENTRY_LEVEL: Landing = {
+  path: "/remote-jobs/entry-level",
+  place: "",
+  label: "Entry level",
+  lang: "en",
+  countries: [],
+  narrowed: { experience: ["0-1"] },
+  work: "entry-level",
+  title: `Entry-Level Remote Jobs, No or Little Experience · ${SITE_NAME}`,
+  description: "Entry-level remote jobs that ask for no experience or up to one year, straight from company careers pages. Apply on the company’s own site. Updated every hour.",
+  h1: "Entry-level remote jobs",
+  intro: "Remote jobs for people starting out or changing careers: each asks for no experience, or for a year at most. Pay is shown whenever the company publishes a range.",
+  faq: [
+    {
+      question: "Can I get a remote job with no experience?",
+      answer: "Yes, but there are fewer of them and they fill quickly. This page lists jobs whose description asks for a year of experience or less. Read the description before you apply: some want a degree, a certificate or a language instead.",
+    },
+    {
+      question: "How do I apply for a remote job without experience?",
+      answer: "Apply soon after a job is posted, and show work in place of job titles: a small project, coursework, volunteering, or customer work you’ve done in person. Remote teams rely on writing, so a short, clear application helps.",
+    },
+  ],
+};
+
+const INTERNSHIPS: Landing = {
+  path: "/remote-jobs/internships",
+  place: "",
+  label: "Internships",
+  lang: "en",
+  countries: [],
+  narrowed: { kind: "internship" },
+  work: "internship",
+  title: `Remote Internships, Open Now · ${SITE_NAME}`,
+  description: "Remote internships you can do from home, straight from company careers pages. Apply on the company’s own site. Updated every hour.",
+  h1: "Remote internships",
+  intro: "Internships you can do from home, in software, marketing, design and other work. Each comes from the company’s own careers page.",
+  faq: [
+    {
+      question: "When should I apply for a remote summer internship?",
+      answer: "Early. Large companies often open summer internships the autumn before, while startups tend to post them in spring, closer to the start. Every internship here was posted recently, so check back through the year.",
+    },
+    {
+      question: "Can I do a remote internship from another country?",
+      answer: "Only if the company can take you on there. Each listing shows the countries it hires in, and some also ask that you’re enrolled at a university or already have the right to work in that country.",
+    },
+  ],
+};
+
+const LEGAL: Landing = {
+  path: "/remote-jobs/legal",
+  place: "",
+  label: "Legal",
+  lang: "en",
+  countries: [],
+  narrowed: { topic: "legal" },
+  work: "legal",
+  title: `Remote Legal Jobs: Attorney, Counsel & Paralegal · ${SITE_NAME}`,
+  description: "Remote legal jobs for attorneys, in-house counsel and paralegals, straight from company careers pages, with pay ranges whenever they’re published. Updated every hour.",
+  h1: "Remote legal jobs",
+  intro: "Attorney, in-house counsel, paralegal and legal operations roles you can do from home. Pay is shown whenever the company publishes a range.",
+  faq: [
+    {
+      question: "Do I need to be admitted to the bar where the company is?",
+      answer: "For attorney and counsel roles, usually in the state or country the listing names; some companies accept admission in any US state for in-house work. Paralegal, contracts and legal operations roles rarely need it. The description says which.",
+    },
+    {
+      question: "Can paralegals work remotely?",
+      answer: "Yes. Contract review, legal research, filing and document work are all done remotely, at law firms, legal services companies and in-house teams. Some roles still ask for a certain state or time zone because of court filings.",
+    },
+  ],
+};
+
+export const ROLE_LANDINGS: Landing[] = [...ROLES.map(({ id, label, work, roles, question, answer }): Landing => ({
   path: `/remote-jobs/${id}`,
   place: "",
   label,
@@ -96,4 +169,4 @@ export const ROLE_LANDINGS: Landing[] = ROLES.map(({ id, label, work, roles, que
   h1: `Remote ${work} jobs`,
   intro: `${capital(roles)} you can do from home, from startups and established companies. Pay is shown whenever the company publishes a range.`,
   faq: [{ question, answer }],
-}));
+})), ENTRY_LEVEL, INTERNSHIPS, LEGAL];

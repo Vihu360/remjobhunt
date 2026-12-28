@@ -73,7 +73,7 @@ function Numbers({ report: { at, days, all, roles, countries, experience } }: { 
           <h2>How much experience they ask for</h2>
           <p>
             Of the {number(experience.stated)} remote jobs that state it, {share(experience.senior, experience.stated)} ask for five years or more, {share(experience.middle, experience.stated)} for
-            two to four, and {share(experience.entry, experience.stated)} for a year or less. <Link href="/jobs?workplace=remote&experience=0-1">See entry-level remote jobs</Link>.
+            two to four, and {share(experience.entry, experience.stated)} for a year or less. <Link href="/remote-jobs/entry-level">See entry-level remote jobs</Link>.
           </p>
         </section>
       )}

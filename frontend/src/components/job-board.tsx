@@ -10,7 +10,7 @@ import { rememberJobsList } from "./back-to-jobs";
 import { FilterSelect } from "./filter-select";
 import { useSavedJobs } from "./premium";
 import {
-  ago, EXPERIENCE, EXPERIENCE_STEPS, filtersToHref, formatCity, formatExperience, formatPay, jobHref, KINDS, LAST_PAGE, PAGE_SIZE, plural, POSTED, SORTS, WORKPLACES,
+  ago, TOPICS, EXPERIENCE, EXPERIENCE_STEPS, filtersToHref, formatCity, formatExperience, formatPay, jobHref, KINDS, LAST_PAGE, PAGE_SIZE, plural, POSTED, SORTS, WORKPLACES,
   type Country, type JobCard, type JobListing, type Workplace, type JobFilters,
 } from "@/lib/jobs";
 import { setZone, useZone } from "@/lib/stored";
@@ -193,7 +193,7 @@ export function JobBoard({ results, filters, countries, ads }: { results: JobLis
   const hasHours = results.jobs.some((job) => job.coreHours && job.teamZone);
   const zoneOptions = zone && !ZONES.some(([id]) => id === zone) ? [[zone, zoneName(zone)], ...ZONES] : ZONES;
   // How many filters are on, for the Filters button on small screens.
-  const activeCount = [filters.city, filters.category, filters.q, filters.country.length, filters.posted,
+  const activeCount = [filters.city, filters.topic, filters.category, filters.q, filters.country.length, filters.posted,
     filters.workplace.length, filters.anywhere, filters.kind, filters.experience.length].filter(Boolean).length;
   // "Clear filters" undoes what this panel sets. The search words, sort order and city have their own controls.
   const panelOn = Boolean(shown.posted || shown.workplace.length || shown.kind || shown.experience.length || shown.category || shown.country.length || shown.anywhere);
@@ -207,6 +207,14 @@ export function JobBoard({ results, filters, countries, ads }: { results: JobLis
             <X size={16} aria-hidden /> All cities
           </Link>
           <Link href="/places#cities">Pick another city</Link>
+        </p>
+      )}
+      {filters.topic && (
+        <p className={styles.companyFilter}>
+          <span>{TOPICS[filters.topic]}</span>
+          <Link href={filtersToHref({ ...filters, topic: "", page: 1 })} scroll={false} aria-label="Show every kind of work">
+            <X size={16} aria-hidden /> All work
+          </Link>
         </p>
       )}
       <ul className={styles.source} aria-label="About these jobs">

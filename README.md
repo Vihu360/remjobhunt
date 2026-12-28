@@ -209,7 +209,7 @@ The site lives at https://www.remjobhunt.com. Canonical tags, sitemaps, `robots.
 - Job pages carry `JobPosting` data for Google for Jobs, built in `frontend/src/lib/structured-data.ts`. Its description is what the page shows, as Google requires, so without premium it's the description's opening.
 - Searches, filters and later pages of `/jobs` and `/companies` are `noindex, follow`, and so are companies with no open roles.
 - Pages for each market (`/remote-jobs/singapore`, `/fr/emploi-teletravail` and others) are written in `frontend/src/lib/landing.ts`: add an entry for a new one, and the footer, sitemap and `llms.txt` list it. Their questions and answers are also given as `FAQPage` data.
-- Pages for each type of work (`/remote-jobs/engineering` and others) are written in `frontend/src/lib/landing-roles.ts`, and listed in the same places.
+- Pages for each type of work (`/remote-jobs/engineering` and others) and those for entry-level jobs, internships and legal jobs are written in `frontend/src/lib/landing-roles.ts`, and listed in the same places.
 - `/remote-salaries`, `/remote-work-report` and the summary on each `/remote-jobs/` page show live numbers from `GET /api/insights` and `GET /api/insights/summary` (`backend/src/insights.ts`), kept for 30 minutes. Pay needs at least 20 jobs. Deploy the API before the frontend when these change.
 - `/places`, `/places/<country or continent>` and `/places/<country>/<city>` list where jobs are and who is hiring there. Imports fill the `cities` and `job_cities` tables from each job's location (`placesOf` in `backend/src/geo.ts`): after the first deploy they are empty until the next import. Deploy the API before the site.
 

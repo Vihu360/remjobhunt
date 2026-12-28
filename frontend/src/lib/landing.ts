@@ -1,4 +1,4 @@
-import type { CategoryId } from "./jobs";
+import type { JobFilters } from "./jobs";
 import { PLACE_LINKS, ROLE_LINKS } from "./landing-links";
 import { ROLE_LANDINGS } from "./landing-roles";
 import { SITE_NAME } from "./site";
@@ -18,7 +18,11 @@ export interface Landing {
   /** ISO codes of the countries it covers; none for jobs open worldwide only. */
   countries: string[];
   /** For a page about one type of work, in any place: which, and its name in a sentence ("software engineering"). */
-  category?: CategoryId;
+  category?: JobFilters["category"];
+  /** For a page about anything else the job list can be narrowed to, in any place. `work` names it in a sentence ("entry-level"). */
+  narrowed?: Partial<Pick<JobFilters, "experience" | "kind" | "topic">>;
+  /** For a page about one city: "US-new-york". It lists remote jobs that name the city, not worldwide ones. */
+  city?: string;
   work?: string;
   title: string;
   description: string;
@@ -60,6 +64,49 @@ export const LANDINGS: Landing[] = [
       {
         question: "Are there entry-level remote jobs in the US?",
         answer: "Yes. On the job board, choose Entry level (0–1 years) under experience, or switch to Internships. Entry-level remote roles are fewer and fill quickly, so apply soon after a job is posted.",
+      },
+    ],
+  },
+  {
+    path: "/remote-jobs/new-york",
+    place: "New York",
+    label: "New York",
+    lang: "en",
+    countries: [],
+    city: "US-new-york",
+    title: `Remote Jobs in New York (NYC), Hiring Now · ${SITE_NAME}`,
+    description: "Remote jobs at companies hiring in New York, straight from their own careers pages, with pay ranges whenever they’re published. Updated every hour.",
+    h1: "Remote jobs in New York",
+    intro: "Remote jobs whose listing names New York as a place they hire. Many are at companies with an office in the city, so check the description if you’d rather never go in.",
+    faq: [
+      {
+        question: "Do remote jobs in New York have to show the salary?",
+        answer: "Often, yes. New York State requires employers with four or more employees to give a pay range in job ads, and that includes remote jobs that report to a supervisor or office in the state. The range appears on each job here when the company publishes it.",
+      },
+      {
+        question: "Can I apply if I live outside New York?",
+        answer: "Sometimes. A listing that names New York may also name other cities or states, and each job here shows every place it hires. For more choice, see the page for remote jobs in the whole United States.",
+      },
+    ],
+  },
+  {
+    path: "/remote-jobs/canada",
+    place: "Canada",
+    label: "Canada",
+    lang: "en",
+    countries: ["CA"],
+    title: `Remote Jobs in Canada, Hiring Now · ${SITE_NAME}`,
+    description: "Remote jobs open to people in Canada: roles hiring in Canada, across North America or worldwide, from company careers pages. Updated every hour.",
+    h1: "Remote jobs in Canada",
+    intro: "Remote jobs you can do from Canada, whether the company hires there, across North America or worldwide. Some are limited to certain provinces, which the description says.",
+    faq: [
+      {
+        question: "Can I work remotely from Canada for a US company?",
+        answer: "Yes, when the listing hires in Canada, North America or worldwide. The company may employ you through a Canadian entity or an employer of record, or take you on as a contractor. Ask which before you accept, as it changes your taxes and benefits. A listing that names only the United States usually can’t hire you in Canada.",
+      },
+      {
+        question: "Do remote jobs in Canada show the salary?",
+        answer: "More of them do. British Columbia and Ontario both have pay transparency laws that cover many public job ads. Check the currency: US companies often publish their range in US dollars.",
       },
     ],
   },
@@ -166,6 +213,27 @@ export const LANDINGS: Landing[] = [
         answer: "Only where the company hires. Some jobs hire anywhere in Europe; others name a few countries because the company can only employ people where it has a legal entity or an employer of record. Each job lists where it hires, and the country filter shows only the jobs open to your country.",
       },
       EU_PAY,
+    ],
+  },
+  {
+    path: "/remote-jobs/india",
+    place: "India",
+    label: "India",
+    lang: "en",
+    countries: ["IN"],
+    title: `Remote Jobs in India: Work From Home Roles · ${SITE_NAME}`,
+    description: "Remote and work from home jobs open to people in India: roles hiring in India, across Asia-Pacific or worldwide, from company careers pages. Updated every hour.",
+    h1: "Remote jobs in India",
+    intro: "Remote and work from home jobs you can do from India, at Indian companies and at companies abroad that hire there or worldwide.",
+    faq: [
+      {
+        question: "Can I work from India for a company abroad?",
+        answer: "Yes, when the listing hires in India, Asia-Pacific or worldwide. The company may employ you through an Indian entity or an employer of record, or take you on as a contractor who handles their own tax. Ask which before you accept.",
+      },
+      {
+        question: "Will I have to work US or UK hours from India?",
+        answer: "It depends on the team. UK and European hours overlap with the Indian afternoon and evening, while US teams often ask for a few hours late in the evening. The description usually gives the hours, and it’s worth asking about them in the first interview.",
+      },
     ],
   },
   {
