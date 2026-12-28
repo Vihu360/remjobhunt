@@ -87,6 +87,12 @@ export type Sort = "newest" | "pay";
 export const EXPERIENCE = { "0-1": [0, 1], "2-4": [2, 4], "5-7": [5, 7], "8": [8, 99], unstated: null } as const;
 export type Experience = keyof typeof EXPERIENCE;
 
+/** Narrower kinds of work inside a category, told apart by the words in a job's title. */
+export const TOPICS = {
+  legal: Prisma.sql`j.category = 'finance' AND j.title ~* '\\m(legal|counsel|attorney|lawyer|paralegal|solicitor|litigation)\\M'`,
+} as const;
+export type Topic = keyof typeof TOPICS;
+
 /** How recently a job was posted on its board. */
 export const POSTED_WITHIN = { "2h": "2 hours", "24h": "24 hours", "7d": "7 days" } as const;
 
@@ -114,6 +120,8 @@ export interface JobQuery {
   kind?: "job" | "internship";
   /** Jobs asking for this much experience, any of the ranges given. */
   experience?: Experience[];
+  /** One narrower kind of work: "legal". */
+  topic?: Topic;
   /** Lowest top of the yearly pay range, in US dollars. */
   minPay?: number;
   /** Posted on its board within this long. */
@@ -359,6 +367,7 @@ export function filters(query: JobQuery, search: SearchParts | null) {
     });
     where.push(Prisma.sql`(${Prisma.join(any, " OR ")})`);
   }
+  if (query.topic) where.push(Prisma.sql`(${TOPICS[query.topic]})`);
   if (query.minPay) where.push(Prisma.sql`j.salary_usd_year_max >= ${query.minPay}`);
   if (query.posted) where.push(Prisma.sql`j.posted_at >= now() - ${POSTED_WITHIN[query.posted]}::interval`);
   return where;

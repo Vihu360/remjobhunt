@@ -16,7 +16,7 @@ test("pay needs enough jobs, and is rounded", () => {
 test("the report and each page's numbers agree with the job list", async () => {
   const all = await report();
   assert.ok(all.all.paid <= all.all.jobs && all.all.anywhere <= all.all.jobs);
-  for (const query of [{ category: "engineering" as const }, { country: ["DE"], anywhere: true }, { anywhere: true }]) {
+  for (const query of [{ category: "engineering" as const }, { country: ["DE"], anywhere: true }, { anywhere: true }, { experience: ["0-1" as const] }, { kind: "internship" as const }, { topic: "legal" as const }, { city: "US-new-york" }]) {
     const [numbers, list] = await Promise.all([insight(query), searchJobs({ ...query, workplace: ["remote"], sort: "newest", limit: 1 })]);
     assert.equal(numbers.jobs, list.matching, JSON.stringify(query));
   }

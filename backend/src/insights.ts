@@ -1,6 +1,6 @@
 import { prisma } from "./db.ts";
 import { Prisma } from "./generated/prisma/client.ts";
-import { CATEGORIES, filters, SHOW_DAYS, SHOWN_SQL, type CategoryId } from "./jobs.ts";
+import { CATEGORIES, filters, SHOW_DAYS, SHOWN_SQL, type CategoryId, type JobQuery } from "./jobs.ts";
 import { remember } from "./remember.ts";
 
 /**
@@ -67,16 +67,12 @@ export const clearCached = () => cache.clear();
 const cache = remember<unknown>({ name: "figures", fresh: 30 * 60_000, keep: 6 * 3_600_000, max: 1000 });
 export const cached = <T>(key: string, read: () => Promise<T>) => cache.get(key, read) as Promise<T>;
 
-export interface InsightQuery {
-  category?: CategoryId;
-  country?: string[];
-  anywhere?: boolean;
-}
+export type InsightQuery = Pick<JobQuery, "category" | "country" | "anywhere" | "experience" | "city" | "kind" | "topic">;
 
-/** The numbers for one page of remote jobs: a type of work, a place, or both. Same filters as the job list. */
-export function insight({ category, country, anywhere }: InsightQuery) {
-  return cached(JSON.stringify([category, country, anywhere]), async () => {
-    const where = filters({ country, anywhere, workplace: ["remote"], sort: "newest", limit: 1 }, null);
+/** The numbers for one page of remote jobs: a type of work, a place, an amount of experience, internships, or any of them together. Same filters as the job list. */
+export function insight({ category, country, anywhere, experience, city, kind, topic }: InsightQuery) {
+  return cached(JSON.stringify([category, country, anywhere, experience, city, kind, topic]), async () => {
+    const where = filters({ country, anywhere, experience, city, kind, topic, workplace: ["remote"], sort: "newest", limit: 1 }, null);
     if (category) where.push(Prisma.sql`j.category = ${category}::"Category"`);
     const [row] = await prisma.$queryRaw<Row[]>`SELECT ${NUMBERS} FROM jobs j WHERE ${Prisma.join(where, " AND ")}`;
     return { days: SHOW_DAYS, ...toInsight(row) };

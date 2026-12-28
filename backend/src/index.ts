@@ -18,7 +18,7 @@ import { discoverRemjobs } from "./import/remjobs.ts";
 import { searchWebsites } from "./import/website-boards.ts";
 import { discoverWorkingNomads } from "./import/workingnomads.ts";
 import { importJobs } from "./import/run.ts";
-import { BadCursor, CATEGORIES, countriesWithJobs, EXPERIENCE, getJob, jobsById, POSTED_WITHIN, searchJobs, shown, sitemapJobs, sitemapSummary, summary, type Experience, type PostedWithin } from "./jobs.ts";
+import { BadCursor, CATEGORIES, countriesWithJobs, EXPERIENCE, TOPICS, type Topic, getJob, jobsById, POSTED_WITHIN, searchJobs, shown, sitemapJobs, sitemapSummary, summary, type Experience, type PostedWithin } from "./jobs.ts";
 import { findJobs } from "./job-address.ts";
 import { logoRoutes } from "./company-logo.ts";
 import { insight, report } from "./insights.ts";
@@ -75,6 +75,8 @@ const jobQuery = z.object({
   /** Years of experience asked for, comma-separated ranges: "0-1,2-4", or "unstated". */
   experience: z.string().transform((v) => [...new Set(v.split(",").map((e) => e.trim()).filter(Boolean))])
     .pipe(z.array(z.enum(Object.keys(EXPERIENCE) as [Experience, ...Experience[]])).max(5)).optional(),
+  /** One narrower kind of work inside a category: "legal". */
+  topic: z.enum(Object.keys(TOPICS) as [Topic, ...Topic[]]).optional(),
   sort: z.enum(["newest", "pay"]).default("newest"),
   limit: z.coerce.number().int().min(1).max(100).default(30),
   /** Rows to skip, for numbered pages. Nobody pages past the first 500 jobs of a search: filters narrow it instead. */
@@ -198,8 +200,8 @@ app.get("/api/insights", async (_req, res) => {
   res.json(await report());
 });
 
-const insightQuery = jobQuery.pick({ category: true, country: true, anywhere: true });
-/** The same numbers for one type of work or place. */
+const insightQuery = jobQuery.pick({ category: true, country: true, anywhere: true, experience: true, city: true, kind: true, topic: true });
+/** The same numbers for one type of work, place, amount of experience, or internships. */
 app.get("/api/insights/summary", async (req, res) => {
   const query = insightQuery.safeParse(req.query);
   if (!query.success) {
