@@ -20,6 +20,8 @@ const WHOLE_PAGE_CRAWLERS = /[\w-]-Google|Google-[\w-]|Chrome-Lighthouse|Slurp|D
 const HOME_FILTERS = ["q", "company", "city", "category", "country", "anywhere", "posted", "workplace", "kind", "experience", "sort", "page"];
 
 const nextConfig: NextConfig = {
+  /** Also packs just the files the site needs to run, for a small Docker image. */
+  output: "standalone",
   htmlLimitedBots: WHOLE_PAGE_CRAWLERS,
   cacheComponents: true,
   partialPrefetching: true,
